@@ -12,8 +12,8 @@
 TARGET = AO3Reader
 
 OBJS = src/main.o src/platform.o src/gfx.o src/fonts.o src/markup.o \
-       src/stream.o src/layout.o src/library.o src/save.o src/ui.o \
-       src/reader.o src/util.o src/assets.o
+       src/stream.o src/layout.o src/library.o src/catalog.o src/save.o \
+       src/ui.o src/reader.o src/util.o src/assets.o
 
 # SDL_MAIN_HANDLED: we supply main() and the HOME-button callback ourselves,
 # so the reading position can be saved before the app exits (src/platform.c).
@@ -47,5 +47,5 @@ $(filter-out src/assets.o,$(OBJS)): $(wildcard src/*.h)
 
 .PHONY: dist
 dist: EBOOT.PBP
-	mkdir -p ../dist/AO3Reader/books
+	mkdir -p ../dist/AO3Reader/books ../dist/AO3Reader/catalog
 	cp EBOOT.PBP ../dist/AO3Reader/EBOOT.PBP

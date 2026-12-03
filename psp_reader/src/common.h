@@ -9,6 +9,7 @@
  *   stream.c    buffered sequential reader + random-access window cache
  *   layout.c    streaming line breaker: chapter file -> index of display lines
  *   library.c   scans books/, reads meta.txt and the chapter list
+ *   catalog.c   catalog/ (works to browse) and requests.txt (the ones asked for)
  *   save.c      save.dat (per story) and settings.dat (global)
  *   ui.c        theme, bars, lists, toasts
  *   reader.c    the reading view

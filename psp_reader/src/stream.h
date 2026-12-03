@@ -26,13 +26,18 @@
 typedef struct {
     FILE *fp;
     uint32_t base;          /* file offset of buf[0] */
+    uint32_t limit;         /* file offset the stream stops at; 0 = the end of the file */
     int len;                /* valid bytes in buf */
     int pos;                /* read position inside buf */
-    bool eof;               /* the file has no bytes beyond buf */
+    bool eof;               /* there are no bytes beyond buf */
     uint8_t buf[STREAM_BUF_SIZE];
 } Stream;
 
 bool stream_open(Stream *s, const char *path);
+/* Open bytes [start, end) of a file as if they were all of it (end = 0: up
+ * to the end of the file).  stream_tell() still gives offsets in the file.
+ * This is how one work's page is read out of a catalog. */
+bool stream_open_range(Stream *s, const char *path, uint32_t start, uint32_t end);
 void stream_close(Stream *s);
 
 /* Make at least `n` bytes available at the read position (fewer at end of
@@ -48,6 +53,11 @@ static inline int stream_peek(Stream *s)
     if (s->pos >= s->len && stream_ensure(s, 1) < 1) return -1;
     return s->buf[s->pos];
 }
+
+/* Read one line, without its line ending, into buf.  A line longer than the
+ * buffer is cut (AO3 tag lists can run to kilobytes; the start is enough)
+ * but read to its end.  Returns false at end of file. */
+bool stream_read_line(Stream *s, char *buf, int cap);
 
 typedef struct {
     char path[PATH_MAX_LEN];

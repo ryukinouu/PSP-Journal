@@ -270,9 +270,17 @@ static void seek_end(Reader *r)
 
 bool reader_open(Reader *r, const char *path, uint32_t offset, bool at_end)
 {
+    return reader_open_range(r, path, 0, 0, offset, at_end);
+}
+
+bool reader_open_range(Reader *r, const char *path, uint32_t start, uint32_t end,
+                       uint32_t offset, bool at_end)
+{
     reader_close(r);
     str_copy(r->path, sizeof(r->path), path);
-    if (!layout_build(&r->layout, &r->cfg, path)) return false;
+    r->start = start;
+    r->end = end;
+    if (!layout_build_range(&r->layout, &r->cfg, path, start, end)) return false;
     if (!window_open(&r->win, path)) {
         layout_free(&r->layout);
         return false;
@@ -309,7 +317,7 @@ bool reader_relayout(Reader *r)
      * otherwise the page would creep backwards a line per change. */
     offset = r->anchored ? r->anchor : reader_offset(r);
     layout_free(&r->layout);
-    if (!layout_build(&r->layout, &r->cfg, r->path)) {
+    if (!layout_build_range(&r->layout, &r->cfg, r->path, r->start, r->end)) {
         reader_close(r);
         return false;
     }

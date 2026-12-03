@@ -1,21 +1,26 @@
 /*
- * Unit tests for the markup tokenizer and the streaming layout engine.
+ * Unit tests for the markup tokenizer, the streaming layout engine, and the
+ * reader of catalogs and requests.
  *
- * These run on the build machine (make -f desktop.mk test): the engine has
- * no SDL or PSP dependency, and glyph widths come from a fake font in which
- * every character is 10 px wide (12 px in bold), so expected positions can
- * be worked out by hand.
+ * These run on the build machine (make -f desktop.mk test): the code under
+ * test has no SDL or PSP dependency, and glyph widths come from a fake font
+ * in which every character is 10 px wide (12 px in bold), so expected
+ * positions can be worked out by hand.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "catalog.h"
 #include "layout.h"
 #include "markup.h"
 #include "stream.h"
 
+#define TMP_NAME "layout_test.tmp"
+
 static int checks, failures;
-static char tmp_path[512];
+static char tmp_dir[480];       /* ends with a slash */
+static char tmp_path[512];      /* tmp_dir + TMP_NAME */
 
 #define CHECK(cond) \
     do { \
@@ -680,9 +685,325 @@ static void test_window(void)
     free(data);
 }
 
+/* ---- a part of a file as a document --------------------------------------- */
+
+static void test_ranges(void)
+{
+    static const char small[] = "aaa bbb\n\nccc ddd\n\neee fff\n";
+    enum { PARAS = 600 };
+    char *text = malloc(PARAS * 80), line[32];
+    uint32_t *starts = malloc((PARAS + 1) * sizeof(uint32_t));
+    Stream *s = malloc(sizeof(*s));
+    LayoutConfig cfg = config();
+    Layout part, alone;
+    size_t len = 0;
+    uint32_t from, to;
+    bool same = true;
+
+    printf("ranges\n");
+    if (!text || !starts || !s) exit(2);
+
+    /* a stream over bytes 9-17 sees one line, and still counts from the file's start */
+    write_file(small, strlen(small));
+    CHECK(stream_open_range(s, tmp_path, 9, 17));
+    CHECK_INT(stream_tell(s), 9);
+    CHECK(stream_read_line(s, line, sizeof(line)) && strcmp(line, "ccc ddd") == 0);
+    CHECK_INT(stream_tell(s), 17);
+    CHECK(!stream_read_line(s, line, sizeof(line)));
+    stream_close(s);
+    /* end = 0: up to the end of the file */
+    CHECK(stream_open_range(s, tmp_path, 18, 0));
+    CHECK(stream_read_line(s, line, sizeof(line)) && strcmp(line, "eee fff") == 0);
+    CHECK(!stream_read_line(s, line, sizeof(line)));
+    stream_close(s);
+    /* an empty range, and one that lies past the end of the file */
+    CHECK(stream_open_range(s, tmp_path, 9, 9));
+    CHECK(!stream_read_line(s, line, sizeof(line)));
+    stream_close(s);
+    CHECK(stream_open_range(s, tmp_path, 500, 600));
+    CHECK(!stream_read_line(s, line, sizeof(line)));
+    stream_close(s);
+
+    CHECK(layout_build_range(&part, &cfg, tmp_path, 9, 17));
+    CHECK_INT(part.count, 1);
+    if (part.count == 1) {
+        CHECK_INT(part.lines[0].off, 9);
+        CHECK_INT(part.lines[0].len, 7);
+        CHECK_INT(part.lines[0].y, 0);
+    }
+    layout_free(&part);
+
+    /* a range several buffers long, in the middle of a file, is laid out
+     * exactly like a file that holds nothing else */
+    for (int i = 0; i < PARAS; i++) {
+        starts[i] = (uint32_t)len;
+        len += (size_t)sprintf(text + len, "paragraph %d of the long file has some words in it to wrap\n\n", i);
+    }
+    starts[PARAS] = (uint32_t)len;
+    from = starts[150];
+    to = starts[450];
+    CHECK(from > STREAM_BUF_SIZE && to - from > 2 * STREAM_BUF_SIZE);
+    write_file(text, len);
+    CHECK(layout_build_range(&part, &cfg, tmp_path, from, to));
+    write_file(text + from, to - from);
+    CHECK(layout_build(&alone, &cfg, tmp_path));
+    CHECK(part.count > 600);
+    CHECK_INT(part.count, alone.count);
+    CHECK_INT(part.height, alone.height);
+    for (int i = 0; i < part.count && i < alone.count && same; i++) {
+        const Line *p = &part.lines[i], *q = &alone.lines[i];
+        if (p->off != q->off + from || p->len != q->len || p->y != q->y || p->w != q->w) same = false;
+    }
+    CHECK(same);
+    layout_free(&part);
+    layout_free(&alone);
+    free(starts);
+    free(text);
+    free(s);
+}
+
+static void test_lines(void)
+{
+    static const char text[] = "\xEF\xBB\xBFone\r\ntwo\n\nabc\xC3\xA9 and more than fits\nlast";
+    char line[5], wide[64];
+    Stream *s = malloc(sizeof(*s));
+
+    printf("lines\n");
+    if (!s) exit(2);
+    write_file(text, strlen(text));
+    CHECK(stream_open(s, tmp_path));
+    CHECK(stream_read_line(s, wide, sizeof(wide)) && strcmp(wide, "one") == 0);     /* no BOM, no CR */
+    CHECK(stream_read_line(s, wide, sizeof(wide)) && strcmp(wide, "two") == 0);
+    CHECK(stream_read_line(s, wide, sizeof(wide)) && wide[0] == '\0');
+    /* a line longer than the buffer is cut between characters, and read to its end */
+    CHECK(stream_read_line(s, line, sizeof(line)) && strcmp(line, "abc") == 0);
+    CHECK(stream_read_line(s, wide, sizeof(wide)) && strcmp(wide, "last") == 0);    /* no newline after it */
+    CHECK(!stream_read_line(s, wide, sizeof(wide)));
+    stream_close(s);
+    free(s);
+}
+
+/* ---- catalogs and requests ------------------------------------------------ */
+
+/* Does the file have these bytes at this offset? */
+static bool file_has(const char *path, uint32_t off, const char *expected)
+{
+    char buf[64];
+    size_t n = strlen(expected);
+    FILE *fp = fopen(path, "rb");
+    bool same = false;
+
+    if (!fp) return false;
+    if (n <= sizeof(buf) && fseek(fp, (long)off, SEEK_SET) == 0 && fread(buf, 1, n, fp) == n)
+        same = memcmp(buf, expected, n) == 0;
+    fclose(fp);
+    return same;
+}
+
+static uint32_t file_size(const char *path)
+{
+    FILE *fp = fopen(path, "rb");
+    long size = -1;
+
+    if (fp) {
+        if (fseek(fp, 0, SEEK_END) == 0) size = ftell(fp);
+        fclose(fp);
+    }
+    return size < 0 ? 0 : (uint32_t)size;
+}
+
+static void test_catalog(void)
+{
+    static const char text[] =
+        "format: 1\n"
+        "name: Test Shelf\n"
+        "updated: 2026-12-03\n"
+        "works: 3\n"
+        "total: 40\n"
+        "\n"
+        "{work=101}\n"
+        "title: First\n"
+        "author: A. Writer\n"
+        "fandom: Some Fandom\n"
+        "words: 1200\n"
+        "chapters: 2/5\n"
+        "kudos: 7\n"
+        "\n"
+        "{h1}First\n"
+        "\n"
+        "{{work=5} is text, not a work.\n"
+        "\n"
+        "{work=102}\r\n"                    /* as a Windows editor would save it */
+        "title: Second: the sequel\r\n"
+        "a line that is not a field\r\n"
+        "\r\n"
+        "{h1}Second\r\n"
+        "\r\n"
+        "{work=103}\n";
+    LayoutConfig cfg = config();
+    CatalogList list;
+    Catalog cat;
+    Layout l;
+    uint32_t size;
+
+    printf("catalog\n");
+    write_file(text, strlen(text));
+    CHECK(catalog_open(&cat, tmp_dir, TMP_NAME));
+    CHECK(strcmp(cat.name, "Test Shelf") == 0);
+    CHECK_INT(cat.count, 3);
+    if (cat.count == 3) {
+        const CatalogWork *w = cat.works;
+        bool inside = true;
+
+        CHECK_INT(w[0].id, 101);
+        CHECK(strcmp(w[0].title, "First") == 0);
+        CHECK(strcmp(w[0].author, "A. Writer") == 0);
+        CHECK(strcmp(w[0].fandom, "Some Fandom") == 0);
+        CHECK(strcmp(w[0].chapters, "2/5") == 0);
+        CHECK_INT(w[0].words, 1200);
+        CHECK_INT(w[0].kudos, 7);
+        /* a page runs from the line after the details to the next work */
+        CHECK(file_has(tmp_path, w[0].page_start, "{h1}First\n"));
+        CHECK(file_has(tmp_path, w[0].page_end, "{work=102}"));
+        CHECK(layout_build_range(&l, &cfg, tmp_path, w[0].page_start, w[0].page_end));
+        CHECK(l.count >= 2);
+        for (int i = 0; i < l.count; i++) {
+            if (l.lines[i].off < w[0].page_start || l.lines[i].off + l.lines[i].len > w[0].page_end)
+                inside = false;
+        }
+        CHECK(inside);
+        layout_free(&l);
+
+        CHECK_INT(w[1].id, 102);
+        CHECK(strcmp(w[1].title, "Second: the sequel") == 0);
+        CHECK(w[1].author[0] == '\0' && w[1].chapters[0] == '\0' && w[1].words == 0);
+        CHECK(file_has(tmp_path, w[1].page_start, "{h1}Second\r\n"));
+        CHECK(file_has(tmp_path, w[1].page_end, "{work=103}"));
+
+        /* a work with nothing after its first line still has a name, and an empty page */
+        CHECK_INT(w[2].id, 103);
+        CHECK(strcmp(w[2].title, "Work 103") == 0);
+        CHECK_INT(w[2].page_start, strlen(text));
+        CHECK_INT(w[2].page_end, strlen(text));
+        CHECK(layout_build_range(&l, &cfg, tmp_path, w[2].page_start, w[2].page_end));
+        CHECK_INT(l.count, 0);
+        layout_free(&l);
+    }
+    catalog_close(&cat);
+    CHECK(!catalog_open(&cat, tmp_dir, "no_such_catalog.txt"));
+    catalog_close(&cat);
+
+    /* the sample catalogs: written by the downloader from its test fixtures
+     * (tools/make_sample_catalogs.py), so this is the two halves meeting */
+    CHECK(catalog_open(&cat, "tests/sample_catalog/", "Works_in_Lighthouses.txt"));
+    CHECK(strcmp(cat.name, "Works in Lighthouses") == 0);
+    CHECK_INT(cat.count, 5);
+    size = file_size(cat.path);
+    for (int i = 0; i < cat.count; i++) {
+        const CatalogWork *w = &cat.works[i];
+
+        CHECK_INT(w->id, 4000000001u + (uint32_t)i);
+        CHECK(w->title[0] && w->author[0] && w->fandom[0] && w->chapters[0] && w->words > 0);
+        CHECK(file_has(cat.path, w->page_start, "{h1}{center}"));
+        if (i + 1 < cat.count)
+            CHECK(file_has(cat.path, w->page_end, "{work="));
+        else
+            CHECK_INT(w->page_end, size);
+        CHECK(layout_build_range(&l, &cfg, cat.path, w->page_start, w->page_end));
+        CHECK(l.count > 8);
+        layout_free(&l);
+    }
+    if (cat.count == 5) {
+        CHECK(strcmp(cat.works[0].title, "The Keeper of Harrow Point") == 0);
+        CHECK(strcmp(cat.works[1].chapters, "7/?") == 0);
+        CHECK_INT(cat.works[1].words, 23410);
+        CHECK_INT(cat.works[1].kudos, 1304);
+        CHECK_INT(cat.works[2].kudos, 0);
+    }
+    catalog_close(&cat);
+
+    /* the list of catalogs is read from their first lines, and sorted by name */
+    catalog_list_scan(&list, "tests/sample_catalog/");
+    CHECK_INT(list.count, 2);
+    if (list.count == 2) {
+        CHECK(strcmp(list.items[0].name, "Bookmarks by harrow_reader") == 0);
+        CHECK(strcmp(list.items[0].file, "Bookmarks_by_harrow_reader.txt") == 0);
+        CHECK_INT(list.items[0].works, 2);
+        CHECK_INT(list.items[0].total, 2);
+        CHECK(strcmp(list.items[1].name, "Works in Lighthouses") == 0);
+        CHECK(strcmp(list.items[1].updated, "2026-12-03") == 0);
+        CHECK_INT(list.items[1].works, 5);
+        CHECK_INT(list.items[1].total, 47);
+    }
+    catalog_list_free(&list);
+    catalog_list_scan(&list, "tests/no_such_folder/");
+    CHECK_INT(list.count, 0);
+    catalog_list_free(&list);
+}
+
+static void test_requests(void)
+{
+    static const char text[] =
+        "\xEF\xBB\xBF" "4000000002\tSalt and Signal Fires\r\n"
+        "17\n"
+        "\n"
+        "not a number\n"
+        "17\tthe same work again\n"
+        "0\tnot a work\n"
+        "99999999999\ttoo large to be one\n";
+    static const char saved[] = "4000000002\tSalt and Signal Fires\n5\tFive\n";
+    char missing[600];
+    Requests rq, again;
+    int added = 0;
+
+    printf("requests\n");
+    write_file(text, strlen(text));
+    requests_load(&rq, tmp_path);
+    CHECK_INT(rq.count, 2);
+    if (rq.count == 2) {
+        CHECK_INT(rq.items[0].id, 4000000002u);
+        CHECK(strcmp(rq.items[0].title, "Salt and Signal Fires") == 0);
+        CHECK_INT(rq.items[1].id, 17);
+        CHECK(rq.items[1].title[0] == '\0');
+    }
+    CHECK_INT(requests_find(&rq, 17), 1);
+    CHECK_INT(requests_find(&rq, 5), -1);
+
+    /* asking adds to the end, asking again takes it back; the file is what the downloader reads */
+    CHECK_INT(requests_toggle(&rq, 5, "Five"), 1);
+    CHECK_INT(requests_toggle(&rq, 17, ""), -1);
+    CHECK_INT(rq.count, 2);
+    CHECK(requests_save(&rq));
+    CHECK_INT(file_size(tmp_path), strlen(saved));
+    CHECK(file_has(tmp_path, 0, saved));
+    requests_load(&again, tmp_path);
+    CHECK_INT(again.count, 2);
+    CHECK(again.count == 2 && again.items[1].id == 5 && strcmp(again.items[1].title, "Five") == 0);
+    requests_free(&again);
+
+    /* the list has a limit; a full one still lets go of a work */
+    for (uint32_t id = 1000; rq.count < REQUESTS_MAX && id < 5000; id++)
+        added += requests_toggle(&rq, id, "filler");
+    CHECK_INT(rq.count, REQUESTS_MAX);
+    CHECK_INT(added, REQUESTS_MAX - 2);
+    CHECK_INT(requests_toggle(&rq, 7, "one too many"), 0);
+    CHECK_INT(requests_toggle(&rq, 5, ""), -1);
+    CHECK_INT(requests_toggle(&rq, 7, "there is room now"), 1);
+    requests_free(&rq);
+
+    /* no file yet: nothing is asked for, and the first request is kept */
+    snprintf(missing, sizeof(missing), "%sno_such_requests.txt", tmp_dir);
+    requests_load(&rq, missing);
+    CHECK_INT(rq.count, 0);
+    CHECK_INT(requests_toggle(&rq, 12, "Twelve"), 1);
+    CHECK_INT(requests_find(&rq, 12), 0);
+    requests_free(&rq);
+}
+
 int main(int argc, char **argv)
 {
-    snprintf(tmp_path, sizeof(tmp_path), "%s/layout_test.tmp", argc > 1 ? argv[1] : ".");
+    snprintf(tmp_dir, sizeof(tmp_dir), "%s/", argc > 1 ? argv[1] : ".");
+    snprintf(tmp_path, sizeof(tmp_path), "%s%s", tmp_dir, TMP_NAME);
 
     test_markup();
     test_wrapping();
@@ -693,6 +1014,10 @@ int main(int argc, char **argv)
     test_untidy_input();
     test_large_file();
     test_window();
+    test_ranges();
+    test_lines();
+    test_catalog();
+    test_requests();
 
     remove(tmp_path);
     printf("%d checks, %d failed\n", checks, failures);

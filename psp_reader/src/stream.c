@@ -3,12 +3,20 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "utf8.h"
+
 /* ---- Stream ------------------------------------------------------------ */
 
 bool stream_open(Stream *s, const char *path)
 {
+    return stream_open_range(s, path, 0, 0);
+}
+
+bool stream_open_range(Stream *s, const char *path, uint32_t start, uint32_t end)
+{
     s->fp = fopen(path, "rb");
-    s->base = 0;
+    s->base = start;
+    s->limit = end;
     s->len = 0;
     s->pos = 0;
     s->eof = false;
@@ -20,9 +28,12 @@ bool stream_open(Stream *s, const char *path)
      * memory and an extra copy. */
     setvbuf(s->fp, NULL, _IONBF, 0);
 
-    /* Skip a UTF-8 byte order mark so hand-made text files work too. */
-    if (stream_ensure(s, 3) >= 3 && s->buf[0] == 0xEF && s->buf[1] == 0xBB && s->buf[2] == 0xBF)
+    if (start > 0) {
+        if (fseek(s->fp, (long)start, SEEK_SET) != 0) s->eof = true;
+    } else if (stream_ensure(s, 3) >= 3 && s->buf[0] == 0xEF && s->buf[1] == 0xBB && s->buf[2] == 0xBF) {
+        /* Skip a UTF-8 byte order mark so hand-made text files work too. */
         s->pos = 3;
+    }
     return true;
 }
 
@@ -46,7 +57,19 @@ int stream_ensure(Stream *s, int n)
         s->len = avail;
     }
     while (s->len < STREAM_BUF_SIZE) {
-        size_t got = fread(s->buf + s->len, 1, (size_t)(STREAM_BUF_SIZE - s->len), s->fp);
+        size_t want = (size_t)(STREAM_BUF_SIZE - s->len), got;
+
+        if (s->limit) {
+            /* a range of the file: it ends where the range does */
+            uint32_t at = s->base + (uint32_t)s->len;
+
+            if (at >= s->limit) {
+                s->eof = true;
+                break;
+            }
+            if (want > s->limit - at) want = s->limit - at;
+        }
+        got = fread(s->buf + s->len, 1, want, s->fp);
         if (got == 0) {
             s->eof = true;
             break;
@@ -54,6 +77,26 @@ int stream_ensure(Stream *s, int n)
         s->len += (int)got;
     }
     return s->len - s->pos;
+}
+
+bool stream_read_line(Stream *s, char *buf, int cap)
+{
+    int n = 0, ch, tail;
+    bool any = false;
+
+    while ((ch = stream_peek(s)) >= 0) {
+        any = true;
+        stream_skip(s, 1);
+        if (ch == '\n') break;
+        if (ch == '\r') continue;
+        if (n < cap - 1) buf[n++] = (char)ch;
+    }
+    /* drop a multi-byte character that was cut in half */
+    tail = n;
+    while (tail > 0 && ((uint8_t)buf[tail - 1] & 0xC0) == 0x80) tail--;
+    if (tail > 0 && utf8_seq_len((uint8_t)buf[tail - 1]) > n - tail + 1) n = tail - 1;
+    buf[n] = '\0';
+    return any;
 }
 
 /* ---- Window ------------------------------------------------------------ */

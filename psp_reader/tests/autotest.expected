@@ -17,3 +17,16 @@
 16_end_of_chapter: chapter 3, end, 16 px, dark
 17_chapters_with_bookmark: chapter list, row 5 of 5, bookmark in chapter 3, dark
 18_library_with_progress: library, row 1 of 1, dark
+19_browse: browse, row 1 of 2, 0 requested, dark
+20_catalog: catalog, row 1 of 5 (on PSP), 0 requested, dark
+21_requested_in_list: catalog, row 2 of 5 (requested), 1 requested, dark, toast "Added to your requests"
+22_work_page: work 2 of 5 (requested), start, 16 px, dark
+23_work_page_two: work 2 of 5 (requested), middle, 16 px, dark
+24_next_work: work 3 of 5 (not requested), start, 16 px, dark
+25_requested_on_page: work 3 of 5 (requested), start, 16 px, dark, toast "Added to your requests"
+26_work_on_psp: work 1 of 5 (on PSP), start, 16 px, dark
+27_first_work: work 1 of 5 (on PSP), start, 16 px, dark, toast "This is the first work in the catalog"
+28_catalog_with_requests: catalog, row 1 of 5 (on PSP), 2 requested, dark
+29_request_removed: catalog, row 3 of 5 (not requested), 1 requested, dark, toast "Removed from your requests"
+30_browse_with_request: browse, row 2 of 2, 1 requested, dark
+31_library_again: library, row 1 of 1, dark

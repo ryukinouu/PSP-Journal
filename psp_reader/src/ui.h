@@ -41,6 +41,7 @@ void ui_set_theme(int id);
 #define GLYPH_BULLET    "\xE2\x97\x8F"
 #define GLYPH_LSAQUO    "\xE2\x80\xB9"
 #define GLYPH_RSAQUO    "\xE2\x80\xBA"
+#define GLYPH_HEART     "\xE2\x99\xA5"
 
 /* ---- text, positioned by baseline so mixed sizes line up ----------------- */
 
@@ -65,6 +66,8 @@ typedef struct {
 void ui_header(Canvas *c, const char *title, const char *detail);
 /* Button legend along the bottom edge. */
 void ui_footer(Canvas *c, const Hint *hints, int count);
+/* The legend alone, from x on a line of your own; returns the x after it. */
+int ui_hints(Canvas *c, int x, int baseline, const Hint *hints, int count);
 void ui_progress(Canvas *c, int x, int y, int w, int h, int permille, pixel_t fill);
 /* Thin position marker on the right edge of a list. */
 void ui_scrollbar(Canvas *c, int y, int h, int count, int top, int visible);

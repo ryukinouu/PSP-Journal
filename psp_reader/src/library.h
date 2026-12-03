@@ -25,6 +25,7 @@ typedef struct {
     char author[64];
     int chapters;
     int words;
+    uint32_t work_id;       /* AO3's number for the work; 0 if unknown */
     bool has_mark;          /* save.dat exists and is valid */
     Bookmark mark;
 } Story;
@@ -37,6 +38,8 @@ typedef struct {
 /* `books_dir` ends with a slash.  The result is sorted by title. */
 void library_scan(Library *lib, const char *books_dir);
 void library_free(Library *lib);
+/* Index of the story that is AO3 work `work_id`, or -1. */
+int library_find_work(const Library *lib, uint32_t work_id);
 
 typedef struct {
     char file[32];          /* file name inside the story folder */

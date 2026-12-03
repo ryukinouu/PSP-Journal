@@ -143,11 +143,17 @@ void ui_footer(Canvas *c, const Hint *hints, int count)
 
     gfx_fill_rect(c, 0, top, SCREEN_W, UI_FOOTER_H, theme.bar);
     gfx_fill_rect(c, 0, top, SCREEN_W, 1, theme.rule);
+    ui_hints(c, x, baseline, hints, count);
+}
+
+int ui_hints(Canvas *c, int x, int baseline, const Hint *hints, int count)
+{
     for (int i = 0; i < count; i++) {
         x = ui_text(c, FONT_UI_SMALL, x, baseline, hints[i].button, button_color(hints[i].button));
         x = ui_text(c, FONT_UI_SMALL, x + 4, baseline, hints[i].label, theme.dim);
         x += 13;
     }
+    return x;
 }
 
 void ui_progress(Canvas *c, int x, int y, int w, int h, int permille, pixel_t fill)

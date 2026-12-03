@@ -15,7 +15,7 @@
 PKG_CONFIG ?= pkg-config
 BUILD      := build/desktop
 
-MODULES := main platform gfx fonts markup stream layout library save ui reader util
+MODULES := main platform gfx fonts markup stream layout library catalog save ui reader util
 OBJS    := $(MODULES:%=$(BUILD)/%.o) $(BUILD)/assets.o
 HEADERS := $(wildcard src/*.h)
 
@@ -24,8 +24,9 @@ CFLAGS  ?= -O2 -g
 SDL_CFLAGS := $(shell $(PKG_CONFIG) --cflags sdl2 SDL2_ttf)
 SDL_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2 SDL2_ttf)
 
-# Sources the layout tests need: the engine itself has no SDL dependency.
-CORE := src/layout.c src/markup.c src/stream.c src/util.c
+# Sources the unit tests need: the layout engine and the catalog reader have
+# no SDL dependency.
+CORE := src/layout.c src/markup.c src/stream.c src/catalog.c src/util.c
 
 .PHONY: all test shots clean
 all: $(BUILD)/ao3reader
@@ -45,18 +46,21 @@ $(BUILD)/test_layout: tests/test_layout.c $(CORE) $(HEADERS) | $(BUILD)
 test: $(BUILD)/test_layout
 	$(BUILD)/test_layout $(BUILD)
 
-# End-to-end test: plays tests/autotest.txt against the sample story with no
-# window (SDL's dummy video driver), then compares what was on screen at each
-# stop with tests/autotest.expected.  The screenshots are left in
-# build/shots/shots/.
+# End-to-end test: plays tests/autotest.txt against the sample story and the
+# sample catalogs with no window (SDL's dummy video driver), then compares
+# what was on screen at each stop with tests/autotest.expected, and the
+# stories it asked for with tests/requests.expected.  The screenshots are
+# left in build/shots/shots/.
 shots: $(BUILD)/ao3reader
 	rm -rf build/shots
-	mkdir -p build/shots/books
+	mkdir -p build/shots/books build/shots/catalog
 	cp -r tests/sample_story build/shots/books/Sample_Story
+	cp tests/sample_catalog/*.txt build/shots/catalog/
 	cp tests/autotest.txt build/shots/autotest.txt
 	SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software $(BUILD)/ao3reader build/shots
 	test -f build/shots/shots/done.txt
 	diff -u --strip-trailing-cr tests/autotest.expected build/shots/shots/states.txt
+	diff -u --strip-trailing-cr tests/requests.expected build/shots/shots/requests.txt
 
 $(BUILD):
 	mkdir -p $@

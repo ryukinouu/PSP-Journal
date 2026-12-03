@@ -22,6 +22,7 @@
 typedef struct {
     bool open;
     char path[PATH_MAX_LEN];
+    uint32_t start, end;    /* the part of the file that is shown; 0, 0 = all of it */
     LayoutConfig cfg;
     Layout layout;
     Window win;
@@ -42,6 +43,9 @@ void reader_configure(Reader *r);
 
 /* Open a chapter at the line containing byte `offset` (or on its last page). */
 bool reader_open(Reader *r, const char *path, uint32_t offset, bool at_end);
+/* The same for bytes [start, end) of a file: one work's page in a catalog. */
+bool reader_open_range(Reader *r, const char *path, uint32_t start, uint32_t end,
+                       uint32_t offset, bool at_end);
 void reader_close(Reader *r);
 /* Lay the chapter out again (text size or font changed), keeping the place. */
 bool reader_relayout(Reader *r);

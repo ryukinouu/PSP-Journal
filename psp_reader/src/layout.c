@@ -490,6 +490,12 @@ static void skip_block(Stream *s)
 
 bool layout_build(Layout *out, const LayoutConfig *cfg, const char *path)
 {
+    return layout_build_range(out, cfg, path, 0, 0);
+}
+
+bool layout_build_range(Layout *out, const LayoutConfig *cfg, const char *path,
+                        uint32_t start, uint32_t end)
+{
     Ctx *c;
     BlockAttr blk;
 
@@ -500,7 +506,7 @@ bool layout_build(Layout *out, const LayoutConfig *cfg, const char *path)
     c->out = out;
     c->prev_kind = PK_NONE;
     c->prev_last = -1;
-    if (!stream_open(&c->s, path)) {
+    if (!stream_open_range(&c->s, path, start, end)) {
         free(c);
         return false;
     }

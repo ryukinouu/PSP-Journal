@@ -99,4 +99,66 @@ shot 17_chapters_with_bookmark
 tap circle
 wait 20
 shot 18_library_with_progress
+
+# Browse: the catalogs of works that are not on the PSP
+tap square
+wait 20
+shot 19_browse
+tap down
+tap cross
+wait 20
+shot 20_catalog
+
+# ask for the second work from the list
+tap down
+tap square
+wait 10
+shot 21_requested_in_list
+wait 100
+
+# its page: summary and tags, in the reading view
+tap cross
+wait 20
+shot 22_work_page
+tap r
+wait 30
+shot 23_work_page_two
+
+# on to the next work, and ask for that one from its page
+tap right
+wait 20
+shot 24_next_work
+tap cross
+wait 10
+shot 25_requested_on_page
+wait 100
+
+# back to the first one, which is the sample story: it is on the PSP already
+tap left
+tap left
+wait 20
+shot 26_work_on_psp
+tap left
+wait 10
+shot 27_first_work
+wait 100
+
+# the list shows what was asked for; take one request back
+tap circle
+wait 20
+shot 28_catalog_with_requests
+tap down
+tap down
+tap square
+wait 10
+shot 29_request_removed
+wait 100
+
+# back out
+tap circle
+wait 20
+shot 30_browse_with_request
+tap circle
+wait 20
+shot 31_library_again
 quit

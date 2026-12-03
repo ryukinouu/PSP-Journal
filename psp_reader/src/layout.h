@@ -77,6 +77,10 @@ typedef struct {
 
 /* Index `path`.  Returns false only if the file cannot be opened. */
 bool layout_build(Layout *out, const LayoutConfig *cfg, const char *path);
+/* Index bytes [start, end) of `path` as a document of their own (end = 0: up
+ * to the end of the file).  Line.off stays an offset in the whole file. */
+bool layout_build_range(Layout *out, const LayoutConfig *cfg, const char *path,
+                        uint32_t start, uint32_t end);
 void layout_free(Layout *l);
 
 /* Index of the last line whose top is at or above document position y. */

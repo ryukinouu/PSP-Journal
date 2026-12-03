@@ -7,37 +7,11 @@
 #include <strings.h>
 
 #include "stream.h"
-#include "utf8.h"
 
 #define MAX_STORIES  1000
 #define MAX_CHAPTERS 5000
 
 /* ---- small helpers ------------------------------------------------------- */
-
-/*
- * Read one line, without its line ending, into buf.  Lines longer than the
- * buffer are cut (AO3 tag lists can run to kilobytes; we only need the
- * start).  Returns false at end of file.
- */
-static bool read_line(Stream *s, char *buf, int cap)
-{
-    int n = 0, ch, tail;
-    bool any = false;
-
-    while ((ch = stream_peek(s)) >= 0) {
-        any = true;
-        stream_skip(s, 1);
-        if (ch == '\n') break;
-        if (ch == '\r') continue;
-        if (n < cap - 1) buf[n++] = (char)ch;
-    }
-    /* drop a multi-byte character that was cut in half */
-    tail = n;
-    while (tail > 0 && ((uint8_t)buf[tail - 1] & 0xC0) == 0x80) tail--;
-    if (tail > 0 && utf8_seq_len((uint8_t)buf[tail - 1]) > n - tail + 1) n = tail - 1;
-    buf[n] = '\0';
-    return any;
-}
 
 static bool file_exists(const char *path)
 {
@@ -81,6 +55,7 @@ typedef struct {
     int format;
     int words;
     int chapters;
+    uint32_t work_id;
     bool has_chapter_table;
 } MetaHead;
 
@@ -90,7 +65,7 @@ static void read_meta_head(Stream *s, MetaHead *m)
     char line[512];
 
     memset(m, 0, sizeof(*m));
-    while (read_line(s, line, sizeof(line))) {
+    while (stream_read_line(s, line, sizeof(line))) {
         char *sep, *value;
 
         if (strcmp(line, "[chapters]") == 0) {
@@ -106,6 +81,7 @@ static void read_meta_head(Stream *s, MetaHead *m)
         else if (strcmp(line, "format") == 0) m->format = atoi(value);
         else if (strcmp(line, "words") == 0) m->words = atoi(value);
         else if (strcmp(line, "chapters") == 0) m->chapters = atoi(value);
+        else if (strcmp(line, "work_id") == 0) m->work_id = (uint32_t)strtoul(value, NULL, 10);
     }
 }
 
@@ -167,6 +143,7 @@ static bool load_story(Story *st, Stream *s, const char *books_dir, const char *
         str_copy(st->author, sizeof(st->author), meta.author);
         st->chapters = meta.chapters;
         st->words = meta.words;
+        st->work_id = meta.work_id;
     } else {
         st->chapters = count_text_files(story_path);
         if (st->chapters == 0) return false;        /* not a story folder */
@@ -216,6 +193,15 @@ void library_free(Library *lib)
     lib->count = 0;
 }
 
+int library_find_work(const Library *lib, uint32_t work_id)
+{
+    if (work_id == 0) return -1;            /* 0: the story did not come from AO3 */
+    for (int i = 0; i < lib->count; i++) {
+        if (lib->items[i].work_id == work_id) return i;
+    }
+    return -1;
+}
+
 /* ---- book ---------------------------------------------------------------- */
 
 typedef struct {
@@ -261,7 +247,7 @@ static void read_chapter_table(Stream *s, BookBuilder *bb)
 {
     char line[400];
 
-    while (read_line(s, line, sizeof(line))) {
+    while (stream_read_line(s, line, sizeof(line))) {
         char *words, *title;
 
         if (!line[0]) continue;

@@ -4,7 +4,8 @@
 Installs the freshly built EBOOT.PBP, a story and an autotest script into
 PPSSPP's memory stick folder, starts the emulator, waits for the script to
 finish, and collects the screenshots it took as PNG files.  With the default
-story and script it also checks the result against tests/autotest.expected.
+story and script it also installs the sample catalogs, and checks the result
+against tests/autotest.expected and tests/requests.expected.
 
     python tools/run_in_ppsspp.py --ppsspp C:/path/to/ppsspp_win
     python tools/run_in_ppsspp.py --ppsspp ... --download      # the build CI released, no toolchain needed
@@ -27,13 +28,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from ao3psp.catalog import CATALOG_FOLDER  # noqa: E402
 from ao3psp.library import (APP_FOLDER, ReaderDownloadError, download_reader,  # noqa: E402
                             downloaded_reader, find_eboot)
 
 EXECUTABLES = ("PPSSPPWindows64.exe", "PPSSPPWindows.exe", "PPSSPPSDL", "ppsspp")
-SAMPLE_STORY = ROOT / "psp_reader" / "tests" / "sample_story"
-TOUR = ROOT / "psp_reader" / "tests" / "autotest.txt"
-EXPECTED = ROOT / "psp_reader" / "tests" / "autotest.expected"
+TESTS = ROOT / "psp_reader" / "tests"
+SAMPLE_STORY = TESTS / "sample_story"
+SAMPLE_CATALOGS = TESTS / "sample_catalog"
+TOUR = TESTS / "autotest.txt"
+EXPECTED = TESTS / "autotest.expected"
+EXPECTED_REQUESTS = TESTS / "requests.expected"
 
 
 def convert_shots(shots: Path, out: Path, scale: int = 1) -> list[Path]:
@@ -74,12 +79,39 @@ def install(app_dir: Path, eboot: Path, story: Path, script: Path, fresh: bool) 
     if fresh:
         # the bundled sample story is a test fixture: the tour expects to find it unread
         (target / "save.dat").unlink(missing_ok=True)
+        # ... and its Browse screen to list the sample catalogs
+        catalogs = app_dir / CATALOG_FOLDER
+        catalogs.mkdir(exist_ok=True)
+        samples = sorted(SAMPLE_CATALOGS.glob("*.txt"))
+        for item in samples:
+            shutil.copy2(item, catalogs / item.name)
+        others = sorted(set(f.name for f in catalogs.glob("*.txt")) - set(f.name for f in samples))
+        if others:
+            print(f"note: {catalogs} also holds {', '.join(others)}; the tour expects only the samples")
 
     shots = app_dir / "shots"
     if shots.is_dir():
         for old in shots.iterdir():
             if old.suffix.lower() in (".bmp", ".txt"):
                 old.unlink()
+
+
+def compare(title: str, got: list[str], want: list[str]) -> bool:
+    """Print how two lists of lines differ; True if they do not."""
+    if got == want:
+        return True
+    print(f"--- {title}:")
+    for number in range(max(len(got), len(want))):
+        a = got[number] if number < len(got) else "(missing)"
+        b = want[number] if number < len(want) else "(nothing)"
+        if a != b:
+            print(f"    got:      {a}")
+            print(f"    expected: {b}")
+    return False
+
+
+def lines_of(path: Path) -> list[str]:
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
 
 def main() -> int:
@@ -146,21 +178,18 @@ def main() -> int:
 
     ok = done.exists() and bool(written)
     if standard:
-        # the standard tour has a known outcome: the same check `make -f desktop.mk shots` makes
-        states = app_dir / "shots" / "states.txt"
-        got = states.read_text(encoding="utf-8").splitlines() if states.exists() else []
-        want = EXPECTED.read_text(encoding="utf-8").splitlines()
-        if got == want:
+        # the standard tour has a known outcome: the same checks `make -f desktop.mk shots` makes
+        want = lines_of(EXPECTED)
+        if compare("screens differ from tests/autotest.expected", lines_of(app_dir / "shots" / "states.txt"), want):
             print(f"--- all {len(want)} screens as expected")
         else:
             ok = False
-            print("--- screens differ from tests/autotest.expected:")
-            for number in range(max(len(got), len(want))):
-                a = got[number] if number < len(got) else "(missing)"
-                b = want[number] if number < len(want) else "(nothing)"
-                if a != b:
-                    print(f"    got:      {a}")
-                    print(f"    expected: {b}")
+        # a scripted run keeps the stories it asked for apart from the real requests.txt
+        if compare("requests differ from tests/requests.expected",
+                   lines_of(app_dir / "shots" / "requests.txt"), lines_of(EXPECTED_REQUESTS)):
+            print("--- the requests file as expected")
+        else:
+            ok = False
     return 0 if ok else 1
 
 
