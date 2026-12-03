@@ -380,6 +380,10 @@ reader can draw.
 
 ## Fonts and licences
 
+AO3PSP itself (the downloader, the reader, the tools, the tests and the
+artwork) is released under the [GPL-3.0-or-later licence](LICENSE). The fonts are other
+people's work and keep their own licences.
+
 The reader embeds subsets of the following typefaces, renamed as their
 licences ask of modified versions. The licence texts are in
 [`psp_reader/assets/fonts/licenses`](psp_reader/assets/fonts/licenses).
