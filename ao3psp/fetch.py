@@ -176,7 +176,13 @@ class Fetcher:
         Returns ``(html, final_url)``; the final address is what the page's
         own "next" link is relative to.
         """
-        response = self.get(url)
+        try:
+            response = self.get(url)
+        except BusyError:
+            # the advice for a work (its Download button) does not fit a listing
+            raise BusyError(
+                "AO3 is too busy to serve automated tools right now. Try again later, or open "
+                "the page in your browser, save it (Ctrl+S) and import that file here.") from None
         final_url = response.url or url
 
         if response.status_code == 404:

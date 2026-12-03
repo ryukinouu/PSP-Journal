@@ -382,7 +382,7 @@ def test_command_line_makes_and_sends_a_catalog(tmp_path, capsys):
     copy = resolve_books_dir(stick).parent / CATALOG_FOLDER / made.name
     assert copy.read_bytes() == made.read_bytes()
     out = capsys.readouterr().out
-    assert "first 5 works of 47" in out and "saved page" in out
+    assert "5 works of 47" in out and "other pages" in out
 
 
 def test_command_line_gets_what_the_psp_asked_for(tmp_path, fixture_html, monkeypatch, capsys):
@@ -407,3 +407,51 @@ def test_command_line_gets_what_the_psp_asked_for(tmp_path, fixture_html, monkey
 
     with pytest.raises(SystemExit):
         fetch_ao3.main(["--requests"])              # which PSP?
+
+
+# -- pages saved from the browser ----------------------------------------------
+
+def test_saved_pages_of_one_listing_add_up_to_one_catalog(tmp_path):
+    def saved(name, html):
+        path = tmp_path / name
+        path.write_text(html, encoding="utf-8")
+        return run_job(Job(name, file=path), tmp_path / "library", BundleOptions())
+
+    def titles(result):
+        return [(work["id"], work["title"]) for work in read_catalog(result.path)[1]]
+
+    first = saved("page1.html", one_work_page(11, "One", next_href="/tags/T/works?page=2"))
+    assert (first.works, first.total, first.updated_existing) == (1, 41, False)
+    assert any("has 1 work of 41" in w and "other pages" in w for w in first.warnings)
+
+    # the next page of the same listing goes into the same file, after the first
+    second = saved("page2.html", one_work_page(22, "Two", next_href="/tags/T/works?page=3"))
+    assert second.path == first.path and second.updated_existing and second.works == 2
+    assert titles(second) == [("11", "One"), ("22", "Two")]
+    head, _ = read_catalog(second.path)
+    assert (head["works"], head["total"]) == ("2", "41") and "source" not in head
+
+    # a page saved again brings its works up to date where they are
+    again = saved("page1_later.html", one_work_page(11, "One, retitled"))
+    assert titles(again) == [("11", "One, retitled"), ("22", "Two")]
+    assert again.warnings == []                     # that page was the listing's last
+    # ... and what the reader reads is still one well-formed file
+    text = again.path.read_text(encoding="utf-8")
+    assert text.count("{work=") == 2 and text.endswith("\n") and "\n\n\n" not in text
+
+    # a listing fetched by its link is a snapshot: it replaces what it had
+    fetcher, _, _ = make_fetcher([FakeResponse(200, one_work_page(33, "Three"))])
+    linked = run_job(Job("link", listing=TAG_URL), tmp_path / "library", BundleOptions(), fetcher=fetcher)
+    relinked_fetcher, _, _ = make_fetcher([FakeResponse(200, one_work_page(44, "Four"))])
+    relinked = run_job(Job("link", listing=TAG_URL), tmp_path / "library", BundleOptions(),
+                       fetcher=relinked_fetcher)
+    assert relinked.path == linked.path != again.path
+    assert titles(relinked) == [("44", "Four")]
+
+
+def test_a_busy_archive_gives_advice_that_fits_a_listing():
+    from ao3psp.fetch import BusyError
+
+    fetcher, _, _ = make_fetcher([FakeResponse(429)], max_attempts=1)
+    with pytest.raises(BusyError, match=r"save it \(Ctrl\+S\)"):
+        build_catalog(TAG_URL, fetcher)

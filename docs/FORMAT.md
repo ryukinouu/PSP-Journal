@@ -242,9 +242,10 @@ title: Salt and Signal Fires
   the reader lists it as (without one, the file name is used). `works` is
   the number of works in the file and `total` the number in the whole
   listing on AO3, which is larger when only its first pages were read.
-  `source` is the listing's address; the downloader uses it to update the
-  same file when the listing is read again. A catalog made from a saved page
-  has none.
+  `source` is the listing's address; the downloader uses it to replace the
+  file when the listing is read again. A catalog made from pages saved in a
+  browser has none: there, each page imported adds its works to the file of
+  that name.
 * A work starts at a line that is exactly `{work=N}`, where `N` is AO3's
   number for the work.
 * The `key: value` lines that follow, up to the first blank line, are what

@@ -37,13 +37,14 @@ __all__ = [
     "Blurb", "ListingPage", "Catalog", "CatalogResult", "CatalogInfo", "NotAListingError",
     "listing_url", "describe_listing", "looks_like_listing", "parse_listing", "build_catalog",
     "render_catalog", "write_catalog", "read_catalog", "list_catalogs",
-    "CATALOG_FOLDER", "DEFAULT_PAGES", "MAX_PAGES", "WORKS_PER_PAGE",
+    "CATALOG_FOLDER", "DEFAULT_PAGES", "MAX_PAGES", "MAX_WORKS", "WORKS_PER_PAGE",
 ]
 
 CATALOG_FOLDER = "catalog"      # inside the library folder, and next to books/ on the PSP
 WORKS_PER_PAGE = 20             # what AO3 puts on one page of a listing
 DEFAULT_PAGES = 5
 MAX_PAGES = 25                  # the reader stops at 2,000 works; this stays well inside
+MAX_WORKS = 2000                # what the reader lists of one catalog (CATALOG_MAX_WORKS)
 
 StatusCallback = Callable[[str], None]
 ProgressCallback = Callable[[int, int], None]
@@ -544,33 +545,63 @@ class _Writer:
         return blocks
 
 
+def _section(writer: _Writer, blurb: Blurb) -> str:
+    """One work's part of a catalog file: its line, its details, its page."""
+    fandom = writer.clean(", ".join(blurb.fandoms))
+    lines = [
+        "{work=%s}" % blurb.work_id,
+        f"title: {writer.clean(blurb.title) or 'Untitled'}",
+        f"author: {writer.clean(blurb.author)}",
+    ]
+    if fandom:
+        lines.append(f"fandom: {fandom}")
+    lines.append(f"words: {blurb.words}")
+    if blurb.chapters:
+        lines.append(f"chapters: {blurb.chapters}")
+    lines += [f"kudos: {blurb.kudos}", "", render_blocks(writer.page(blurb))]
+    return "\n".join(lines)
+
+
+def _file_text(name: str, source: str, total: int, sections: list[str],
+               today: Optional[_dt.date]) -> str:
+    lines = [f"format: {FORMAT_VERSION}", f"name: {name}"]
+    if source:
+        lines.append(f"source: {source}")
+    lines += [
+        f"updated: {(today or _dt.date.today()).isoformat()}",
+        f"works: {len(sections)}",
+        f"total: {max(total, len(sections))}",
+    ]
+    for section in sections:
+        lines += ["", section]
+    return "\n".join(lines) + "\n"
+
+
 def render_catalog(catalog: Catalog, ascii_punctuation: bool = False,
                    today: Optional[_dt.date] = None) -> str:
     """The text of a catalog file (docs/FORMAT.md, "Catalogs")."""
     writer = _Writer(ascii_punctuation)
-    lines = [f"format: {FORMAT_VERSION}", f"name: {writer.name(catalog)}"]
-    if catalog.source:
-        lines.append(f"source: {catalog.source}")
-    lines += [
-        f"updated: {(today or _dt.date.today()).isoformat()}",
-        f"works: {len(catalog.blurbs)}",
-        f"total: {catalog.size}",
-    ]
-    for blurb in catalog.blurbs:
-        fandom = writer.clean(", ".join(blurb.fandoms))
-        lines += [
-            "",
-            "{work=%s}" % blurb.work_id,
-            f"title: {writer.clean(blurb.title) or 'Untitled'}",
-            f"author: {writer.clean(blurb.author)}",
-        ]
-        if fandom:
-            lines.append(f"fandom: {fandom}")
-        lines.append(f"words: {blurb.words}")
-        if blurb.chapters:
-            lines.append(f"chapters: {blurb.chapters}")
-        lines += [f"kudos: {blurb.kudos}", "", render_blocks(writer.page(blurb))]
-    return "\n".join(lines) + "\n"
+    return _file_text(writer.name(catalog), catalog.source, catalog.size,
+                      [_section(writer, blurb) for blurb in catalog.blurbs], today)
+
+
+def _sections_of(path: Path) -> list[tuple[str, str]]:
+    """The works of a catalog file, as ``(work id, the text of its part)``."""
+    try:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return []
+    sections: list[tuple[str, str]] = []
+    work_id, lines = "", []
+    for line in text.splitlines() + ["{work=0}"]:        # (a last line to close the last work)
+        m = _WORK_TAG.match(line)
+        if m:
+            if work_id:
+                sections.append((work_id, "\n".join(lines).strip("\n")))
+            work_id, lines = m.group(1), [line]
+        elif work_id:
+            lines.append(line)
+    return sections
 
 
 def _read_head(path: Path) -> dict[str, str]:
@@ -611,21 +642,39 @@ def write_catalog(catalog: Catalog, library_dir: Path, ascii_punctuation: bool =
     """Write ``catalog`` into ``<library>/catalog/`` and say where it went."""
     if not catalog.blurbs:
         raise NotAListingError("There are no works on that page, so there is nothing to browse.")
-    text = render_catalog(catalog, ascii_punctuation, today)
-    name = _Writer(ascii_punctuation).name(catalog)
+    writer = _Writer(ascii_punctuation)
+    name = writer.name(catalog)
     folder = Path(library_dir) / CATALOG_FOLDER
     folder.mkdir(parents=True, exist_ok=True)
     path, existed = _choose_path(folder, name, catalog.source)
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
 
-    result = CatalogResult(path, name, len(catalog.blurbs), catalog.size, updated_existing=existed)
+    new = {blurb.work_id: _section(writer, blurb) for blurb in catalog.blurbs}
+    sections = list(new.values())
+    if existed and not catalog.source:
+        # A page saved from the browser is one page of its listing.  The
+        # works of the pages imported before stay (brought up to date if they
+        # are on this page too), and this page's new ones go after them.
+        old = _sections_of(path)
+        kept = {work_id for work_id, _ in old}
+        sections = [new.get(work_id, section) for work_id, section in old]
+        sections += [section for work_id, section in new.items() if work_id not in kept]
+    total = max(catalog.size, len(sections))
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(_file_text(name, catalog.source, total, sections, today))
+
+    result = CatalogResult(path, name, len(sections), total, updated_existing=existed)
     if not catalog.complete:
+        have = f"{len(sections)} work{'s' if len(sections) != 1 else ''}"
+        if total > len(sections):
+            have += f" of {total:,}"
         result.warnings.append(
-            f"The listing goes on: this catalog has its first {len(catalog.blurbs)} works"
-            + (f" of {catalog.size:,}" if catalog.size > len(catalog.blurbs) else "")
-            + (". Choose a larger catalog size to get more of it." if catalog.source
-               else ". Paste the link of the listing instead of a saved page to get more of it."))
+            f"The listing goes on: this catalog has its first {have}. "
+            "Choose a larger catalog size to get more of it." if catalog.source else
+            f"The listing goes on: this catalog has {have}. "
+            "To add more, save the listing's other pages and import them too.")
+    if len(sections) > MAX_WORKS:
+        result.warnings.append(f"The PSP lists the first {MAX_WORKS:,} works of a catalog; "
+                               f"this one has {len(sections):,}.")
     if catalog.skipped:
         result.warnings.append(
             f"{catalog.skipped} entr{'y was' if catalog.skipped == 1 else 'ies were'} left out: "

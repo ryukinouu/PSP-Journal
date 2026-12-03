@@ -138,9 +138,10 @@ remember what you picked:
 A catalog is a snapshot. Making it again from the same link updates it;
 **Remove** deletes it from the computer and from a connected PSP. Listings
 that need an account (your own private bookmarks, works restricted to
-registered users) cannot be fetched: open the page in your browser, save it
-(Ctrl+S) and give the saved file to **Import HTML file…**, which makes a
-one-page catalog of it.
+registered users) cannot be fetched, and at times the Archive turns all
+automated tools away. Either way: open the page in your browser, save it
+(Ctrl+S) and give the saved file to **Import HTML file…**. Each saved page is
+twenty works, and the pages of one listing add up to one catalog.
 
 From the command line:
 
