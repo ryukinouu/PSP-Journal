@@ -1,0 +1,213 @@
+format: 1
+name: Works in Lighthouses
+source: https://archiveofourown.org/tags/Lighthouses/works
+updated: 2026-12-03
+works: 5
+total: 47
+
+{work=4000000001}
+title: The Keeper of Harrow Point
+author: AO3 Reader sample
+fandom: Original Work
+words: 1018
+chapters: 3/3
+kudos: 128
+
+{h1}{center}The Keeper of Harrow Point
+
+{center}by AO3 Reader sample
+
+{center}{dim}{sm}Original Work  ·  1,018 words  ·  3 chapters  ·  Complete
+
+{hr}
+
+{h3}Summary
+
+{quote}Nobody delivers to Harrow Point, so when a parcel arrives with a telephone in it, the keeper of the lighthouse answers.
+
+{h3}Details
+
+{b}Fandom: {/b}Original Work
+
+{b}Rating: {/b}General Audiences
+
+{b}Warnings: {/b}No Archive Warnings Apply
+
+{b}Category: {/b}Gen
+
+{b}Characters: {/b}Original Characters
+
+{b}Tags: {/b}Lighthouses, Text Messages, Epistolary
+
+{b}Language: {/b}English
+
+{b}Updated: {/b}2026-12-02
+
+{b}Kudos: {/b}128    {b}Bookmarks: {/b}9    {b}Comments: {/b}14    {b}Hits: {/b}1,932
+
+{work=4000000002}
+title: Salt and Signal Fires
+author: Wren_Hollow, Tamsin Reed
+fandom: Original Work
+words: 23410
+chapters: 7/?
+kudos: 1304
+
+{h1}{center}Salt and Signal Fires
+
+{center}by Wren_Hollow, Tamsin Reed
+
+{center}{dim}{sm}Original Work  ·  23,410 words  ·  7/? chapters  ·  Work in Progress
+
+{hr}
+
+{h3}Summary
+
+{quote}The relief keeper arrives on the mail boat with one trunk, a letter of appointment, and {i}opinions{/i} about how a lamp ought to be trimmed.
+
+{quote}Odile has kept Harrow Point alone for eleven winters. She does not need help. She does not need company. She certainly does not need someone who alphabetises the signal flags.
+
+{quote}“You’ve been logging the fog wrong,” says Maren, on her first morning.
+
+{quote}It is going to be a long season {{and the weather agrees}.
+
+{h3}Details
+
+{b}Fandom: {/b}Original Work
+
+{b}Rating: {/b}Teen And Up Audiences
+
+{b}Warnings: {/b}No Archive Warnings Apply
+
+{b}Category: {/b}F/F
+
+{b}Relationships: {/b}Odile Verrin/Maren Aske, Odile Verrin & The Lamp
+
+{b}Characters: {/b}Odile Verrin, Maren Aske, The Harbourmaster
+
+{b}Tags: {/b}Lighthouses, Slow Burn, Letters, Storms, Found Family, Rivals to Friends to Lovers, Small Town, Maritime History, the sea is a character, Eventual Happy Ending
+
+{b}Series: {/b}Part 2 of The Tidewater Letters
+
+{b}Language: {/b}English
+
+{b}Updated: {/b}2026-11-30
+
+{b}Kudos: {/b}1,304    {b}Bookmarks: {/b}267    {b}Comments: {/b}212    {b}Hits: {/b}18,455
+
+{work=4000000003}
+title: Low Water
+author: Anonymous
+fandom: Original Work
+words: 842
+chapters: 1/1
+kudos: 0
+
+{h1}{center}Low Water
+
+{center}by Anonymous
+
+{center}{dim}{sm}Original Work  ·  842 words  ·  1 chapter  ·  Complete
+
+{hr}
+
+{h3}Details
+
+{b}Fandom: {/b}Original Work
+
+{b}Rating: {/b}Not Rated
+
+{b}Warnings: {/b}Creator Chose Not To Use Archive Warnings
+
+{b}Category: {/b}No category
+
+{b}Tags: {/b}Lighthouses, Drabble
+
+{b}Language: {/b}English
+
+{b}Updated: {/b}2026-11-21
+
+{b}Hits: {/b}77
+
+{work=4000000004}
+title: What the Fog Kept
+author: marrowlight
+fandom: Original Work, Folklore
+words: 61200
+chapters: 12/12
+kudos: 2045
+
+{h1}{center}What the Fog Kept
+
+{center}by marrowlight
+
+{center}{dim}{sm}Original Work  ·  61,200 words  ·  12 chapters  ·  Complete
+
+{hr}
+
+{h3}Summary
+
+{quote}Every seventh night the fog comes in with something in it.
+The log book says the last keeper left. The log book is lying.
+
+{h3}Details
+
+{b}Fandom: {/b}Original Work, Folklore
+
+{b}Rating: {/b}Mature
+
+{b}Warnings: {/b}Graphic Depictions Of Violence, Major Character Death
+
+{b}Category: {/b}F/F, Gen
+
+{b}Relationships: {/b}The Keeper/The Drowned Girl
+
+{b}Characters: {/b}The Keeper, The Drowned Girl
+
+{b}Tags: {/b}Lighthouses, Ghost Story, Horror, Unreliable Narrator
+
+{b}Language: {/b}English
+
+{b}Updated: {/b}2026-10-09
+
+{b}Kudos: {/b}2,045    {b}Bookmarks: {/b}519    {b}Comments: {/b}388    {b}Hits: {/b}40,117
+
+{work=4000000005}
+title: Lamplighter’s Almanac ☂ ??
+author: Odile_V
+fandom: Original Work
+words: 104567
+chapters: 30/45
+kudos: 412
+
+{h1}{center}Lamplighter’s Almanac ☂ ??
+
+{center}by Odile_V
+
+{center}{dim}{sm}Original Work  ·  104,567 words  ·  30/45 chapters  ·  Work in Progress
+
+{hr}
+
+{h3}Summary
+
+{quote}One entry for every night of the year: tides, weather, wicks, and what the keeper saw from the gallery.
+
+{quote}{b}Updates on Sundays.
+
+{h3}Details
+
+{b}Fandom: {/b}Original Work
+
+{b}Rating: {/b}General Audiences
+
+{b}Warnings: {/b}No Archive Warnings Apply
+
+{b}Category: {/b}Gen
+
+{b}Tags: {/b}Lighthouses, Worldbuilding, In-Universe Documents
+
+{b}Language: {/b}English
+
+{b}Updated: {/b}2026-09-14
+
+{b}Kudos: {/b}412    {b}Bookmarks: {/b}88    {b}Comments: {/b}61    {b}Hits: {/b}6,020

@@ -5,7 +5,9 @@ be a good citizen rather than a fast one:
 
 * it says what it is - the User-Agent identifies an automated tool (AO3 routes
   self-declared bots to their own server pool instead of blocking them),
-* one request per work (``view_full_work``), never crawling,
+* one request per work (``view_full_work``), and one per page of a listing the
+  user asked for a catalog of - it reads the pages it was pointed at and never
+  wanders off along the links in them,
 * a minimum gap between requests,
 * on ``429 Too Many Requests`` / ``503`` it waits (honouring ``Retry-After``)
   and retries a few times with exponential back-off, then gives up cleanly,
@@ -31,7 +33,7 @@ __all__ = ["Fetcher", "BusyError", "BlockedError", "CancelledError", "DEFAULT_US
 
 DEFAULT_USER_AGENT = (
     f"offline-reader-bot/{__version__} "
-    "(personal e-reader download tool; one request per work; python-requests)"
+    "(personal e-reader download tool; one request per work or listing page; python-requests)"
 )
 
 _RETRY_STATUSES = {429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525}
@@ -161,12 +163,39 @@ class Fetcher:
         if response.status_code >= 400:
             raise AO3Error(f"AO3 answered with error {response.status_code}.")
 
-        response.encoding = response.encoding or "utf-8"
-        if response.encoding.lower() in ("iso-8859-1", "latin-1"):
-            response.encoding = "utf-8"          # AO3 is always UTF-8
-        html = response.text
+        html = _decoded(response)
         if not allow_adult and "This work could have adult content" in html and 'id="workskin"' not in html:
             raise AdultContentError(
                 "AO3 marks this work as adult content and asks readers to confirm before viewing "
                 "it. Tick the adult-content option to confirm and try again.")
         return html, work_url(work_id)
+
+    def get_listing_html(self, url: str) -> tuple[str, str]:
+        """Fetch one page of a listing (a tag's works, a search, bookmarks...).
+
+        Returns ``(html, final_url)``; the final address is what the page's
+        own "next" link is relative to.
+        """
+        response = self.get(url)
+        final_url = response.url or url
+
+        if response.status_code == 404:
+            raise AO3Error("AO3 has no page at this address.")
+        if "/users/login" in final_url:
+            raise RestrictedWorkError(
+                "AO3 only shows this page to logged-in users. Open it in your browser, save the "
+                "page (Ctrl+S) and import that file here.")
+        if response.status_code in (401, 403) or response.headers.get("cf-mitigated"):
+            raise BlockedError(
+                "AO3 refused this automated request. Open the page in your browser, save it "
+                "(Ctrl+S) and import that file here.")
+        if response.status_code >= 400:
+            raise AO3Error(f"AO3 answered with error {response.status_code}.")
+        return _decoded(response), final_url
+
+
+def _decoded(response: requests.Response) -> str:
+    response.encoding = response.encoding or "utf-8"
+    if response.encoding.lower() in ("iso-8859-1", "latin-1"):
+        response.encoding = "utf-8"              # AO3 is always UTF-8
+    return response.text

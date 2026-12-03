@@ -8,6 +8,14 @@ so sending a story to the PSP is a copy - with two rules:
   overwritten or deleted from the PC side;
 * chapter files that no longer exist in the source are removed, so a
   re-downloaded story does not leave stale chapters behind.
+
+Next to ``books/`` the reader keeps two more things (docs/FORMAT.md):
+
+* ``catalog/`` - the catalogs to browse, copied there from the library's own
+  ``catalog/`` folder;
+* ``requests.txt`` - the works its owner asked for while browsing.  The
+  reader writes it; this side reads it, and takes a work off the list once
+  the story has been sent.
 """
 
 from __future__ import annotations
@@ -21,14 +29,18 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from .bundle import read_meta
+from .catalog import CATALOG_FOLDER
 
 __all__ = ["Story", "list_stories", "find_memory_sticks", "resolve_books_dir",
            "send_to_psp", "delete_story", "find_eboot", "install_reader",
            "download_reader", "downloaded_reader", "ReaderDownloadError",
-           "APP_FOLDER", "READER_URL"]
+           "Request", "read_requests", "write_requests", "remove_request",
+           "send_catalogs", "delete_catalog",
+           "APP_FOLDER", "READER_URL", "REQUESTS_FILE"]
 
 APP_FOLDER = "AO3Reader"
 SAVE_FILE = "save.dat"
+REQUESTS_FILE = "requests.txt"
 
 # The reader as built by CI from the main branch (see .github/workflows/ci.yml).
 READER_URL = "https://github.com/ryukinouu/AO3PSP/releases/download/latest/EBOOT.PBP"
@@ -178,6 +190,101 @@ def delete_story(story_dir: Path) -> None:
     story_dir = Path(story_dir)
     if (story_dir / "meta.txt").is_file():
         shutil.rmtree(story_dir)
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    try:
+        return b.is_file() and a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+    except OSError:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# catalogs and requests
+# ---------------------------------------------------------------------------
+
+def send_catalogs(library_dir: Path, books_dir: Path) -> int:
+    """Copy the library's catalogs next to the PSP's books folder.
+
+    Returns how many there are on the PSP afterwards that came from here.
+    Catalogs already on the PSP that the library does not have are left
+    alone: they may have come from another computer.
+    """
+    source = Path(library_dir) / CATALOG_FOLDER
+    files = sorted(source.glob("*.txt")) if source.is_dir() else []
+    if not files:
+        return 0
+    dest = Path(books_dir).parent / CATALOG_FOLDER
+    dest.mkdir(parents=True, exist_ok=True)
+    for src in files:
+        if not _same_file(src, dest / src.name):
+            shutil.copyfile(src, dest / src.name)
+    return len(files)
+
+
+def delete_catalog(path: Path, books_dir: Optional[Path] = None) -> None:
+    """Remove a catalog file from the library and, if a PSP is connected,
+    its copy there (the reader has no way to remove one itself)."""
+    path = Path(path)
+    if path.suffix.lower() != ".txt" or path.parent.name != CATALOG_FOLDER:
+        return                          # only ever a file in a catalog folder
+    path.unlink(missing_ok=True)
+    if books_dir is not None:
+        (Path(books_dir).parent / CATALOG_FOLDER / path.name).unlink(missing_ok=True)
+
+
+@dataclass
+class Request:
+    """A work the PSP's owner asked for in the reader's Browse screen."""
+    work_id: str
+    title: str = ""
+
+    @property
+    def label(self) -> str:
+        return self.title or f"work {self.work_id}"
+
+
+def read_requests(books_dir: Path) -> list[Request]:
+    """What the reader wrote to ``requests.txt``: one ``id<TAB>title`` a line."""
+    path = Path(books_dir).parent / REQUESTS_FILE
+    try:
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return []
+    requests: list[Request] = []
+    seen: set[str] = set()
+    for line in text.splitlines():
+        work_id, _, title = line.partition("\t")
+        work_id = work_id.strip()
+        if work_id.isdigit() and int(work_id) > 0 and work_id not in seen:
+            seen.add(work_id)
+            requests.append(Request(work_id, title.strip()))
+    return requests
+
+
+def write_requests(books_dir: Path, requests: list[Request]) -> None:
+    """Replace ``requests.txt``; an empty list removes the file."""
+    path = Path(books_dir).parent / REQUESTS_FILE
+    if not requests:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        for request in requests:
+            fh.write(f"{request.work_id}\t{request.title}\n" if request.title
+                     else f"{request.work_id}\n")
+
+
+def remove_request(books_dir: Path, work_id: str) -> bool:
+    """Take one work off the PSP's request list.  True if it was on it."""
+    if not work_id:
+        return False
+    requests = read_requests(books_dir)
+    remaining = [r for r in requests if r.work_id != str(work_id)]
+    if len(remaining) == len(requests):
+        return False
+    write_requests(books_dir, remaining)
+    return True
 
 
 def find_eboot(project_root: Path) -> Optional[Path]:

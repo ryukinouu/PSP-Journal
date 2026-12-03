@@ -1,61 +1,14 @@
-import threading
-
 import pytest
+
+from conftest import FakeResponse, make_fetcher
 
 from ao3psp.ao3 import AdultContentError, RestrictedWorkError, WorkNotFoundError, parse_work
 from ao3psp.bundle import BundleOptions, write_bundle
-from ao3psp.fetch import BlockedError, BusyError, CancelledError, Fetcher
+from ao3psp.fetch import BlockedError, BusyError, CancelledError
 from ao3psp.library import (ReaderDownloadError, delete_story, download_reader, downloaded_reader,
                             find_eboot, install_reader, list_stories,
                             resolve_books_dir, send_to_psp)
 from ao3psp.pipeline import Job, parse_inputs, run_job
-
-
-# -- a fake network ----------------------------------------------------------
-
-class FakeResponse:
-    def __init__(self, status=200, text="", headers=None, url=""):
-        self.status_code = status
-        self.text = text
-        self.headers = headers or {}
-        self.url = url
-        self.encoding = "utf-8"
-
-
-class FakeSession:
-    def __init__(self, responses):
-        self.responses = list(responses)
-        self.headers = {}
-        self.calls = []
-
-    def get(self, url, **kwargs):
-        self.calls.append(url)
-        item = self.responses.pop(0)
-        if isinstance(item, Exception):
-            raise item
-        if not item.url:
-            item.url = url
-        return item
-
-
-class FakeClock:
-    """Time that only moves when the fetcher waits."""
-    def __init__(self):
-        self.now = 0.0
-
-    def __call__(self):
-        return self.now
-
-
-def make_fetcher(responses, **kw):
-    clock = FakeClock()
-    cancel = threading.Event()
-    # waiting advances the fake clock instead of sleeping
-    cancel.wait = lambda timeout=None: setattr(clock, "now", clock.now + (timeout or 0)) or False
-    messages = []
-    fetcher = Fetcher(session=FakeSession(responses), cancel=cancel, clock=clock,
-                      on_status=messages.append, **kw)
-    return fetcher, clock, messages
 
 
 def test_fetcher_identifies_itself_as_a_bot():
@@ -136,7 +89,9 @@ def test_parse_inputs():
         banana
     """)
     assert [j.work_id for j in jobs] == ["111", "222", None, None]
-    assert "Series" in jobs[2].error and "Not an AO3" in jobs[3].error
+    # a series is a page that lists works: it makes a catalog (tests/test_catalog.py)
+    assert jobs[2].listing == "https://archiveofourown.org/series/9" and jobs[2].error is None
+    assert "Not an AO3" in jobs[3].error
 
 
 def test_run_job_from_a_saved_file(tmp_path):
