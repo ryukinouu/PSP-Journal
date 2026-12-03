@@ -118,7 +118,7 @@ jobs:
           name: AO3-PSP-windows
       - name: Package the Memory Stick folder
         run: |
-          mkdir -p AO3Reader/books
+          mkdir -p AO3Reader/books AO3Reader/catalog
           zip -r AO3Reader.zip AO3Reader
       - name: Publish
         env:

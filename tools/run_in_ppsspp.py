@@ -3,17 +3,23 @@
 
 Installs the freshly built EBOOT.PBP, a story and an autotest script into
 PPSSPP's memory stick folder, starts the emulator, waits for the script to
-finish, and collects the screenshots it took as PNG files.  With the default
-story and script it also installs the sample catalogs, and checks the result
-against tests/autotest.expected and tests/requests.expected.
+finish, and collects the screenshots it took as PNG files.
+
+With the default story and script this is the standard tour, the one CI plays
+on the desktop build: the sample story and the sample catalogs, checked
+against tests/autotest.expected and tests/requests.expected.  It runs in a
+folder of its own on the memory stick (PSP/GAME/AO3ReaderTest), which is
+removed afterwards, so the stories, bookmarks and requests you have in PPSSPP
+are neither in its way nor touched.
 
     python tools/run_in_ppsspp.py --ppsspp C:/path/to/ppsspp_win
     python tools/run_in_ppsspp.py --ppsspp ... --download      # the build CI released, no toolchain needed
     python tools/run_in_ppsspp.py --ppsspp ... --story output/Some_Story --script my_script.txt
     python tools/run_in_ppsspp.py --convert-only psp_reader/build/shots/shots   # just BMP -> PNG
 
-The autotest script is removed from the memory stick afterwards, so starting
-the reader by hand in PPSSPP gives you the normal, interactive app.
+With --story or --script the run uses the real folder (PSP/GAME/AO3Reader).
+The autotest script is removed from it afterwards, so starting the reader by
+hand in PPSSPP gives you the normal, interactive app.
 """
 
 from __future__ import annotations
@@ -39,6 +45,7 @@ SAMPLE_CATALOGS = TESTS / "sample_catalog"
 TOUR = TESTS / "autotest.txt"
 EXPECTED = TESTS / "autotest.expected"
 EXPECTED_REQUESTS = TESTS / "requests.expected"
+TEST_FOLDER = APP_FOLDER + "Test"       # the standard tour's own folder in PSP/GAME
 
 
 def convert_shots(shots: Path, out: Path, scale: int = 1) -> list[Path]:
@@ -64,7 +71,19 @@ def find_executable(ppsspp: Path) -> Path:
     raise SystemExit(f"No PPSSPP executable found in {ppsspp}")
 
 
+def remove_test_folder(app_dir: Path) -> None:
+    """Delete the standard tour's folder (and never any other)."""
+    if app_dir.name == TEST_FOLDER and app_dir.parent.name == "GAME":
+        for _ in range(10):                 # PPSSPP may hold a file for a moment after it is closed
+            shutil.rmtree(app_dir, ignore_errors=True)
+            if not app_dir.exists():
+                break
+            time.sleep(0.3)
+
+
 def install(app_dir: Path, eboot: Path, story: Path, script: Path, fresh: bool) -> None:
+    if fresh:
+        remove_test_folder(app_dir)         # what an interrupted run left behind
     books = app_dir / "books"
     books.mkdir(parents=True, exist_ok=True)
     shutil.copy2(eboot, app_dir / "EBOOT.PBP")
@@ -77,17 +96,11 @@ def install(app_dir: Path, eboot: Path, story: Path, script: Path, fresh: bool) 
         if item.is_file() and item.name != "save.dat":
             shutil.copy2(item, target / item.name)
     if fresh:
-        # the bundled sample story is a test fixture: the tour expects to find it unread
-        (target / "save.dat").unlink(missing_ok=True)
-        # ... and its Browse screen to list the sample catalogs
+        # the standard tour also browses the sample catalogs
         catalogs = app_dir / CATALOG_FOLDER
         catalogs.mkdir(exist_ok=True)
-        samples = sorted(SAMPLE_CATALOGS.glob("*.txt"))
-        for item in samples:
+        for item in sorted(SAMPLE_CATALOGS.glob("*.txt")):
             shutil.copy2(item, catalogs / item.name)
-        others = sorted(set(f.name for f in catalogs.glob("*.txt")) - set(f.name for f in samples))
-        if others:
-            print(f"note: {catalogs} also holds {', '.join(others)}; the tour expects only the samples")
 
     shots = app_dir / "shots"
     if shots.is_dir():
@@ -146,8 +159,8 @@ def main() -> int:
     if eboot is None:
         raise SystemExit("EBOOT.PBP not found: build the reader first (see README), or pass --download.")
     exe = find_executable(args.ppsspp)
-    app_dir = args.ppsspp / "memstick" / "PSP" / "GAME" / APP_FOLDER
     standard = args.story.resolve() == SAMPLE_STORY.resolve() and args.script.resolve() == TOUR.resolve()
+    app_dir = args.ppsspp / "memstick" / "PSP" / "GAME" / (TEST_FOLDER if standard else APP_FOLDER)
     install(app_dir, eboot, args.story, args.script, fresh=standard)
     print(f"installed {eboot.relative_to(ROOT)} and {args.story.name} into {app_dir}")
 
@@ -190,6 +203,8 @@ def main() -> int:
             print("--- the requests file as expected")
         else:
             ok = False
+        if not args.keep_open:
+            remove_test_folder(app_dir)
     return 0 if ok else 1
 
 

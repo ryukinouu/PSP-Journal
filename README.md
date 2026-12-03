@@ -111,6 +111,30 @@ What the conversion takes care of:
 Re-downloading a story updates it in place (new chapters, edits) and keeps
 your bookmark.
 
+### Being a good guest on AO3
+
+AO3 is run by volunteers and asks automated tools to be gentle. The
+downloader:
+
+- identifies itself honestly as a bot in its `User-Agent`; it does not
+  pretend to be a browser and does not try to get around the Archive's bot
+  protection;
+- makes **one request per work** (the "entire work" page), never one per
+  chapter, and one per page of a listing you asked for a catalog of: twenty
+  works to a request, five pages unless you choose more, twenty-five at the
+  most;
+- waits at least five seconds between requests and backs off, for minutes if
+  need be, when the Archive says it is busy;
+- does not log in, so works restricted to registered users are out of reach.
+  For those, and whenever the Archive is turning bots away, use AO3's own
+  **Download → HTML** button and drop the file on **Import HTML file…**
+- only ever fetches what you asked for by name: a link you pasted, or a
+  story you picked on the PSP. A catalog is read from the listing's own
+  pages and does not open the works on it.
+
+Adult-rated works are only fetched after you tick the box saying you want
+them.
+
 ## Browsing on the PSP
 
 The PSP cannot reach AO3 by itself (its browser and its network software are
@@ -149,30 +173,6 @@ From the command line:
 python fetch_ao3.py "https://archiveofourown.org/tags/Fluff/works" --pages 2 --send-to E:/
 python fetch_ao3.py --requests --send-to E:/      # download what was asked for on the PSP
 ```
-
-### Being a good guest on AO3
-
-AO3 is run by volunteers and asks automated tools to be gentle. The
-downloader:
-
-- identifies itself honestly as a bot in its `User-Agent`; it does not
-  pretend to be a browser and does not try to get around the Archive's bot
-  protection;
-- makes **one request per work** (the "entire work" page), never one per
-  chapter, and one per page of a listing you asked for a catalog of: twenty
-  works to a request, five pages unless you choose more, twenty-five at the
-  most;
-- waits at least five seconds between requests and backs off, for minutes if
-  need be, when the Archive says it is busy;
-- does not log in, so works restricted to registered users are out of reach.
-  For those, and whenever the Archive is turning bots away, use AO3's own
-  **Download → HTML** button and drop the file on **Import HTML file…**
-- only ever fetches what you asked for by name: a link you pasted, or a
-  story you picked on the PSP. A catalog is read from the listing's own
-  pages and does not open the works on it.
-
-Adult-rated works are only fetched after you tick the box saying you want
-them.
 
 ## The reader
 
@@ -220,6 +220,10 @@ story is a short original one that ships with the tests.
 
 □ in the library lists the [catalogs](#browsing-on-the-psp) on the Memory
 Stick.
+
+| | |
+| --- | --- |
+| ![Browse: the works of a catalog, two of them requested](docs/screenshots/reader-catalog.png) | ![Browse: a work's page, with its summary](docs/screenshots/reader-work.png) |
 
 | Button | List of catalogs | A catalog's works | A work's page |
 | --- | --- | --- | --- |
@@ -429,9 +433,9 @@ Tab = SELECT, `[` `]` = analog stick.
 
 The same script runs on the real build: `python tools/run_in_ppsspp.py
 --ppsspp path/to/ppsspp` installs `EBOOT.PBP`, the sample story and the
-sample catalogs into PPSSPP's memory stick, plays
-`psp_reader/tests/autotest.txt`, makes the same comparisons and collects the
-screenshots. With `--download` it tests the build
+sample catalogs into a folder of their own on PPSSPP's memory stick (so
+nothing of yours there is touched), plays `psp_reader/tests/autotest.txt`,
+makes the same comparisons and collects the screenshots. With `--download` it tests the build
 that CI released, which needs no toolchain on your machine.
 
 The downloader's executable is made with [PyInstaller](https://pyinstaller.org):
