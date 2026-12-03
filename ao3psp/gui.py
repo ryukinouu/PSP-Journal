@@ -155,10 +155,7 @@ def _catalog_lines(info: CatalogInfo) -> list[str]:
     works = f"{info.works:,} work{'s' if info.works != 1 else ''}"
     if info.total > info.works:
         works = f"{info.works:,} of {info.total:,} works"
-    bits = ["Catalog to browse on the PSP", works]
-    if info.updated:
-        bits.append(info.updated)
-    return ["  ·  ".join(bits)]
+    return ["Catalog to browse on the PSP", "  ·  ".join([works] + ([info.updated] if info.updated else []))]
 
 
 def _stories(count: int) -> str:
@@ -282,7 +279,7 @@ class App(ctk.CTk):
         # a link to a tag, a search or bookmarks makes a catalog: how much of the listing to take
         size = ctk.CTkFrame(options, fg_color="transparent")
         size.grid(row=4, column=0, sticky="w", pady=(4, 0))
-        ctk.CTkLabel(size, text="From a page that lists stories, make a catalog of the first",
+        ctk.CTkLabel(size, text="A catalog takes a listing's first",
                      font=ctk.CTkFont(size=12)).grid(row=0, column=0)
         pages = int(self.settings["catalog_pages"] or DEFAULT_PAGES)
         self.catalog_size = ctk.CTkOptionMenu(
