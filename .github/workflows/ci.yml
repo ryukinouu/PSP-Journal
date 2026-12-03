@@ -27,7 +27,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Build AO3PSP.exe
         run: pyinstaller --noconfirm fetch_ao3.spec
-      # the packaged program has to open its window and convert a story unaided
+      # the packaged program has to open its window, convert a story and
+      # make a catalog unaided
       - name: Try the packaged program
         shell: bash
         run: |
@@ -35,6 +36,8 @@ jobs:
           dist/AO3PSP.exe --self-test 2>&1 | tee try.log
           dist/AO3PSP.exe tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
           test -f converted/The_Lighthouse_Letters/ch01.txt
+          dist/AO3PSP.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          test -f converted/catalog/Works_in_Lighthouses.txt
       - name: Why the packaged program failed
         if: failure()
         shell: bash

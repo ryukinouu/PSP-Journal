@@ -1,7 +1,8 @@
 """AO3 -> PSP story converter.
 
 The package turns an Archive of Our Own work into a small folder of text
-files that the PSP homebrew reader in ``psp_reader/`` can open:
+files that the PSP homebrew reader in ``psp_reader/`` can open, and a page
+that lists works into a catalog to browse there:
 
     fetch.py     polite HTTP access to archiveofourown.org
     ao3.py       pulls title / author / chapters out of AO3's HTML
@@ -9,7 +10,9 @@ files that the PSP homebrew reader in ``psp_reader/`` can open:
     convert.py   HTML + CSS  ->  the reader's block markup
     textnorm.py  Unicode clean-up against the PSP font coverage table
     bundle.py    writes meta.txt, about.txt and chNN.txt
-    library.py   the local story library and copying to a memory stick
+    catalog.py   listing pages (a tag, a search, bookmarks) -> catalog files
+    pipeline.py  from a pasted link or a saved file to a story folder or a catalog
+    library.py   the local library, copying to a memory stick, the PSP's requests
     gui.py       the desktop application
     paths.py     where files are kept, from a checkout and as a packaged program
     console.py   terminal output for the packaged (windowed) program

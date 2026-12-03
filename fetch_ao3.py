@@ -11,6 +11,12 @@ from the command line:
     python fetch_ao3.py https://archiveofourown.org/works/61971136
     python fetch_ao3.py saved_story.html --send-to E:\\
 
+A link to a page that lists works makes a catalog for the reader's Browse
+screen, and --requests fetches the stories that were asked for there:
+
+    python fetch_ao3.py "https://archiveofourown.org/tags/Fluff/works" --pages 2 --send-to E:\\
+    python fetch_ao3.py --requests --send-to E:\\
+
 The same program is also packaged as a single executable that needs no Python
 (AO3PSP.exe; see fetch_ao3.spec).
 """
@@ -26,10 +32,12 @@ from ao3psp.paths import default_library
 
 
 def _cli(args: argparse.Namespace) -> int:
-    from ao3psp.ao3 import AO3Error
+    from ao3psp.ao3 import AO3Error, WorkNotFoundError
     from ao3psp.bundle import BundleOptions
+    from ao3psp.catalog import MAX_PAGES, CatalogResult
     from ao3psp.fetch import DEFAULT_USER_AGENT, Fetcher
-    from ao3psp.library import resolve_books_dir, send_to_psp
+    from ao3psp.library import (read_requests, remove_request, resolve_books_dir, send_catalog,
+                                send_to_psp)
     from ao3psp.pipeline import Job, parse_inputs, run_job
 
     for stream in (sys.stdout, sys.stderr):
@@ -46,6 +54,15 @@ def _cli(args: argparse.Namespace) -> int:
         else:
             jobs += parse_inputs(item)
 
+    books = resolve_books_dir(Path(args.send_to)) if args.send_to else None
+    requested: set[str] = set()
+    if args.requests:
+        # the stories asked for in the reader's Browse screen
+        for request in read_requests(books):
+            requested.add(request.work_id)
+            jobs.append(Job(label=request.label, work_id=request.work_id))
+        print(f"The PSP asks for {len(requested)} stor{'y' if len(requested) == 1 else 'ies'}.")
+
     last = [""]
 
     def status(message: str) -> None:
@@ -58,17 +75,21 @@ def _cli(args: argparse.Namespace) -> int:
     fetcher = Fetcher(user_agent=args.user_agent or DEFAULT_USER_AGENT, on_status=status)
     options = BundleOptions(include_notes=not args.no_notes, ascii_punctuation=args.ascii)
     out_root = Path(args.output)
-    books = resolve_books_dir(Path(args.send_to)) if args.send_to else None
+    pages = max(1, min(args.pages, MAX_PAGES))
 
     failures = 0
     for job in jobs:
         print(f"[{job.label}]")
         try:
             result = run_job(job, out_root, options, fetcher=fetcher,
-                             allow_adult=args.adult, on_status=status)
+                             allow_adult=args.adult, on_status=status, pages=pages)
         except AO3Error as exc:
             failures += 1
             print(f"  FAILED: {exc}")
+            if isinstance(exc, WorkNotFoundError) and job.work_id in requested:
+                # deleted or hidden since the catalog was made: asking again will not help
+                remove_request(books, job.work_id)
+                print("  taken off the PSP's list of requests")
             continue
         except KeyboardInterrupt:
             print("\n  Cancelled.")
@@ -77,7 +98,10 @@ def _cli(args: argparse.Namespace) -> int:
         for warning in result.warnings:
             print(f"  note: {warning}")
         if books is not None:
-            dest = send_to_psp(result.path, books)
+            if isinstance(result, CatalogResult):
+                dest = send_catalog(result.path, books)
+            else:
+                dest = send_to_psp(result.path, books)      # (a story that was asked for is no longer)
             print(f"  copied to {dest}")
     return 1 if failures else 0
 
@@ -88,7 +112,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Download AO3 stories into the PSP reader's format. "
                     "With no links, opens the desktop app.")
     parser.add_argument("links", nargs="*",
-                        help="AO3 work links / ids, or .html files saved with AO3's Download button")
+                        help="AO3 work links / ids, links to pages that list works (a tag, a search, "
+                             "bookmarks: these make a catalog to browse on the PSP), or .html files "
+                             "saved from AO3")
     parser.add_argument("-o", "--output", default=str(default_library()),
                         help="library folder to write stories into (default: %(default)s)")
     parser.add_argument("--adult", action="store_true",
@@ -98,7 +124,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-notes", action="store_true",
                         help="leave out author's notes and chapter summaries")
     parser.add_argument("--send-to", metavar="DIR",
-                        help="also copy each story to this memory stick (or PPSSPP memstick folder)")
+                        help="also copy each story or catalog to this memory stick (or PPSSPP "
+                             "memstick folder)")
+    parser.add_argument("--pages", type=int, default=5, metavar="N",
+                        help="how many pages of a listing a catalog takes, twenty works to a page "
+                             "and one request each (default: %(default)s, at most 25)")
+    parser.add_argument("--requests", action="store_true",
+                        help="with --send-to: download the stories that were asked for in the "
+                             "reader's Browse screen, and send them over")
     parser.add_argument("--user-agent", help="override the User-Agent sent to AO3")
     # opens the app and closes it again: the check CI makes on the packaged program
     parser.add_argument("--self-test", action="store_true", help=argparse.SUPPRESS)
@@ -114,7 +147,9 @@ def main(argv: list[str] | None = None) -> int:
             import traceback
             traceback.print_exc()
             return 1
-    if not args.links:
+    if args.requests and not args.send_to:
+        parser.error("--requests needs --send-to: the memory stick that holds the requests")
+    if not args.links and not args.requests:
         from ao3psp.gui import run
         return run(Path(args.output))
     return _cli(args)

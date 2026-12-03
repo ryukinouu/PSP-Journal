@@ -624,7 +624,8 @@ def write_catalog(catalog: Catalog, library_dir: Path, ascii_punctuation: bool =
         result.warnings.append(
             f"The listing goes on: this catalog has its first {len(catalog.blurbs)} works"
             + (f" of {catalog.size:,}" if catalog.size > len(catalog.blurbs) else "")
-            + ". Choose a larger catalog size to get more of it.")
+            + (". Choose a larger catalog size to get more of it." if catalog.source
+               else ". Paste the link of the listing instead of a saved page to get more of it."))
     if catalog.skipped:
         result.warnings.append(
             f"{catalog.skipped} entr{'y was' if catalog.skipped == 1 else 'ies were'} left out: "

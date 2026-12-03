@@ -2,7 +2,8 @@
 
 Layout
     left   "Add stories"  - paste links / import saved HTML, options, progress, activity log
-    right  "Library"      - downloaded stories, and sending them to a memory stick
+    right  "Library"      - downloaded stories and catalogs, sending them to a memory stick,
+                            and fetching the stories that were asked for on the PSP
 
 All network and disk work happens on a worker thread; the UI thread only
 drains a queue of events, so the window never freezes while AO3 makes us wait.
@@ -24,12 +25,14 @@ from typing import Callable, Optional
 import customtkinter as ctk
 
 from . import __version__
-from .ao3 import AO3Error, AdultContentError
+from .ao3 import AO3Error, AdultContentError, WorkNotFoundError
 from .bundle import BundleOptions
+from .catalog import DEFAULT_PAGES, WORKS_PER_PAGE, CatalogInfo, CatalogResult, list_catalogs
 from .fetch import CancelledError, Fetcher
-from .library import (ReaderDownloadError, Story, delete_story, download_reader, downloaded_reader,
-                      find_eboot, find_memory_sticks, install_reader, list_stories,
-                      resolve_books_dir, send_to_psp)
+from .library import (ReaderDownloadError, Request, Story, delete_catalog, delete_story,
+                      download_reader, downloaded_reader, find_eboot, find_memory_sticks,
+                      install_reader, list_stories, read_requests, remove_request,
+                      resolve_books_dir, send_catalog, send_to_psp)
 from .paths import CHECKOUT, FROZEN, ICON, default_library, downloads_root, settings_dir
 from .pipeline import Job, parse_inputs, run_job
 
@@ -45,6 +48,10 @@ DISABLED_TEXT = ("#9A968E", "#77777C")
 OK = ("#1E7B34", "#6CCB7F")
 BAD = ("#B00020", "#FF8A8A")
 WARN = ("#8A5A00", "#E5B769")
+
+# How much of a listing a catalog takes: AO3 shows twenty works to a page,
+# and every page is one request.
+CATALOG_PAGES = (1, 2, 5, 10, 25)
 
 
 # ---------------------------------------------------------------------------
@@ -65,6 +72,7 @@ class Settings:
         "ascii_punctuation": False,
         "allow_adult": False,
         "auto_send": False,
+        "catalog_pages": DEFAULT_PAGES,
         "appearance": "System",
     }
 
@@ -98,45 +106,67 @@ class Settings:
 # widgets
 # ---------------------------------------------------------------------------
 
-class StoryRow(ctk.CTkFrame):
-    """One story in the library list."""
+class LibraryRow(ctk.CTkFrame):
+    """One story or catalog in the library list."""
 
-    def __init__(self, master, story: Story, on_send: Callable[[Story], None],
-                 on_delete: Callable[[Story], None], can_send: bool) -> None:
+    def __init__(self, master, item, title: str, lines: list[str], on_send: Callable,
+                 on_delete: Callable, can_send: bool) -> None:
         super().__init__(master, fg_color=ROW, corner_radius=8)
-        self.story = story
+        self.item = item
         self.grid_columnconfigure(0, weight=1)
 
-        title = ctk.CTkLabel(self, text=story.title, anchor="w", justify="left",
-                             font=ctk.CTkFont(size=14, weight="bold"), wraplength=300)
-        title.grid(row=0, column=0, sticky="ew", padx=(12, 8), pady=(8, 0))
-
-        author = ctk.CTkLabel(self, text="by " + (story.author or "Anonymous"), anchor="w",
-                              justify="left", height=18, font=ctk.CTkFont(size=12), wraplength=300)
-        author.grid(row=1, column=0, sticky="ew", padx=(12, 8))
-        bits = [f"{story.chapters} chapter{'s' if story.chapters != 1 else ''}",
-                f"{story.words:,} words"]
-        if story.status:
-            bits.append(story.status)
-        sub = ctk.CTkLabel(self, text="  ·  ".join(bits), anchor="w", justify="left", height=18,
-                           text_color=MUTED, font=ctk.CTkFont(size=12), wraplength=300)
-        sub.grid(row=2, column=0, sticky="ew", padx=(12, 8), pady=(0, 8))
-        self._labels = (title, author, sub)
+        heading = ctk.CTkLabel(self, text=title, anchor="w", justify="left",
+                               font=ctk.CTkFont(size=14, weight="bold"), wraplength=300)
+        heading.grid(row=0, column=0, sticky="ew", padx=(12, 8), pady=(8, 0))
+        self._labels = [heading]
+        for number, line in enumerate(lines, 1):
+            last = number == len(lines)             # the last line is the small print
+            label = ctk.CTkLabel(self, text=line, anchor="w", justify="left", height=18,
+                                 font=ctk.CTkFont(size=12), wraplength=300)
+            if last:
+                label.configure(text_color=MUTED)
+            label.grid(row=number, column=0, sticky="ew", padx=(12, 8), pady=(0, 8 if last else 0))
+            self._labels.append(label)
 
         self.send_button = ctk.CTkButton(
             self, text="Send to PSP", width=96, height=28, fg_color=ACCENT, hover_color=ACCENT_HOVER,
-            command=lambda: on_send(story))
+            command=lambda: on_send(item))
         _enable(self.send_button, can_send)
-        self.send_button.grid(row=0, column=1, rowspan=3, padx=(0, 6), pady=8)
+        self.send_button.grid(row=0, column=1, rowspan=len(lines) + 1, padx=(0, 6), pady=8)
         remove = ctk.CTkButton(
             self, text="Remove", width=70, height=28, fg_color="transparent", border_width=1,
             text_color=MUTED, border_color=MUTED, hover_color=("#E6E2DA", "#3A3A3F"),
-            command=lambda: on_delete(story))
-        remove.grid(row=0, column=2, rowspan=3, padx=(0, 10), pady=8)
+            command=lambda: on_delete(item))
+        remove.grid(row=0, column=2, rowspan=len(lines) + 1, padx=(0, 10), pady=8)
 
     def set_wrap(self, width: int) -> None:
         for label in self._labels:
             label.configure(wraplength=max(120, width))
+
+
+def _story_lines(story: Story) -> list[str]:
+    bits = [f"{story.chapters} chapter{'s' if story.chapters != 1 else ''}", f"{story.words:,} words"]
+    if story.status:
+        bits.append(story.status)
+    return ["by " + (story.author or "Anonymous"), "  ·  ".join(bits)]
+
+
+def _catalog_lines(info: CatalogInfo) -> list[str]:
+    works = f"{info.works:,} work{'s' if info.works != 1 else ''}"
+    if info.total > info.works:
+        works = f"{info.works:,} of {info.total:,} works"
+    bits = ["Catalog to browse on the PSP", works]
+    if info.updated:
+        bits.append(info.updated)
+    return ["  ·  ".join(bits)]
+
+
+def _stories(count: int) -> str:
+    return f"{count} stor{'y' if count == 1 else 'ies'}"
+
+
+def _pages_label(pages: int) -> str:
+    return f"{pages * WORKS_PER_PAGE} works"
 
 
 # ---------------------------------------------------------------------------
@@ -165,8 +195,10 @@ class App(ctk.CTk):
         self._events: queue.Queue = queue.Queue()
         self._worker: Optional[threading.Thread] = None
         self._cancel = threading.Event()
-        self._rows: list[StoryRow] = []
+        self._rows: list[LibraryRow] = []
         self._books_dir: Optional[Path] = None
+        self._requests: list[Request] = []          # what the PSP asks for (requests.txt)
+        self._announced: list[str] = []             # ... and the ones the log has mentioned
 
         self.grid_columnconfigure(0, weight=5, uniform="cols")
         self.grid_columnconfigure(1, weight=6, uniform="cols")
@@ -182,6 +214,7 @@ class App(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(80, self._drain_events)
         self.log("Ready. Paste an AO3 link and press Download.", "muted")
+        self._refresh_requests()
 
     # -- construction ------------------------------------------------------
 
@@ -213,8 +246,9 @@ class App(ctk.CTk):
         card = self._card(0, "Add stories")
         card.grid_rowconfigure(7, weight=1)
 
-        ctk.CTkLabel(card, text="Paste AO3 links here, one per line", text_color=MUTED, anchor="w",
-                     font=ctk.CTkFont(size=12)).grid(row=1, column=0, sticky="ew", padx=18)
+        ctk.CTkLabel(card, text="Paste AO3 links here, one per line: stories, or pages that list stories",
+                     text_color=MUTED, anchor="w", font=ctk.CTkFont(size=12)
+                     ).grid(row=1, column=0, sticky="ew", padx=18)
         self.links = ctk.CTkTextbox(card, height=96, wrap="none", border_width=1,
                                     font=ctk.CTkFont(size=13))
         self.links.grid(row=2, column=0, sticky="ew", padx=18, pady=(4, 8))
@@ -245,6 +279,19 @@ class App(ctk.CTk):
                                      "allow_adult", 2)
         self.opt_send = self._check(options, "Send to the PSP automatically after downloading",
                                     "auto_send", 3)
+        # a link to a tag, a search or bookmarks makes a catalog: how much of the listing to take
+        size = ctk.CTkFrame(options, fg_color="transparent")
+        size.grid(row=4, column=0, sticky="w", pady=(4, 0))
+        ctk.CTkLabel(size, text="From a page that lists stories, make a catalog of the first",
+                     font=ctk.CTkFont(size=12)).grid(row=0, column=0)
+        pages = int(self.settings["catalog_pages"] or DEFAULT_PAGES)
+        self.catalog_size = ctk.CTkOptionMenu(
+            size, values=[_pages_label(n) for n in CATALOG_PAGES], width=104, height=24,
+            font=ctk.CTkFont(size=12), command=self._set_catalog_size,
+            fg_color=("#E3DFD6", "#3A3A3F"), button_color=("#CFCABF", "#4A4A50"),
+            button_hover_color=("#BDB7AA", "#5A5A60"), text_color=("gray15", "gray90"))
+        self.catalog_size.set(_pages_label(pages if pages in CATALOG_PAGES else DEFAULT_PAGES))
+        self.catalog_size.grid(row=0, column=1, padx=(6, 0))
 
         self.progress = ctk.CTkProgressBar(card, height=8, progress_color=ACCENT)
         self.progress.set(0)
@@ -314,7 +361,7 @@ class App(ctk.CTk):
         actions = ctk.CTkFrame(psp, fg_color="transparent")
         actions.grid(row=2, column=0, columnspan=3, sticky="ew", padx=12, pady=(0, 10))
         actions.grid_columnconfigure(0, weight=1)
-        self.send_all_button = ctk.CTkButton(actions, text="Send all stories to PSP", height=30,
+        self.send_all_button = ctk.CTkButton(actions, text="Send all to PSP", height=30,
                                              fg_color=ACCENT, hover_color=ACCENT_HOVER,
                                              command=self.send_all)
         self.send_all_button.grid(row=0, column=0, sticky="ew")
@@ -323,9 +370,19 @@ class App(ctk.CTk):
             border_width=1, text_color=("gray20", "gray85"), border_color=MUTED,
             hover_color=("#E6E2DA", "#3A3A3F"), command=self.install_reader_app)
         self.install_button.grid(row=0, column=1, padx=(8, 0))
+        # only there when the PSP has asked for stories (see _refresh_requests)
+        self.requests_button = ctk.CTkButton(actions, text="", height=30, fg_color=ACCENT,
+                                             hover_color=ACCENT_HOVER, command=self.get_requests)
+        self.requests_button.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self.requests_button.grid_remove()
         self._refresh_targets(False)
 
     # -- small helpers -----------------------------------------------------
+
+    def _set_catalog_size(self, choice: str) -> None:
+        for pages in CATALOG_PAGES:
+            if _pages_label(pages) == choice:
+                self.settings["catalog_pages"] = pages
 
     def _set_appearance(self, mode: str) -> None:
         ctk.set_appearance_mode(mode)
@@ -385,15 +442,21 @@ class App(ctk.CTk):
         self._rows = []
         self.folder_label.configure(text=_shorten(str(self.output_dir), 52))
         stories = list_stories(self.output_dir)
-        if not stories:
+        catalogs = list_catalogs(self.output_dir)
+        if not stories and not catalogs:
             self.empty_label.grid(row=0, column=0, pady=60)
         else:
             self.empty_label.grid_forget()
-        for i, story in enumerate(stories):
-            row = StoryRow(self.story_list, story, self.send_one, self.remove_story,
-                           can_send=self._books_dir is not None)
+        can_send = self._books_dir is not None
+        # catalogs first: there are few of them, and a new one should not hide under the stories
+        for info in catalogs:
+            self._rows.append(LibraryRow(self.story_list, info, info.name, _catalog_lines(info),
+                                         self.send_catalog, self.remove_catalog, can_send))
+        for story in stories:
+            self._rows.append(LibraryRow(self.story_list, story, story.title, _story_lines(story),
+                                         self.send_one, self.remove_story, can_send))
+        for i, row in enumerate(self._rows):
             row.grid(row=i, column=0, sticky="ew", padx=4, pady=4)
-            self._rows.append(row)
         self._update_send_state()
         self.after(30, lambda: self._on_list_resize(None))
 
@@ -413,6 +476,17 @@ class App(ctk.CTk):
             self.log(f"Could not remove {story.title}: {exc}", "bad")
         self.refresh_library()
 
+    def remove_catalog(self, info: CatalogInfo) -> None:
+        if not messagebox.askyesno("Remove catalog", f"Remove the catalog “{info.name}”?\n\n"
+                                   "This deletes it on this computer and, if the PSP is connected, "
+                                   "on the PSP. Stories are not touched.", parent=self):
+            return
+        try:
+            delete_catalog(info.path, self._books_dir)
+        except OSError as exc:
+            self.log(f"Could not remove the catalog {info.name}: {exc}", "bad")
+        self.refresh_library()
+
     # -- PSP target --------------------------------------------------------
 
     def _refresh_targets(self, announce: bool) -> None:
@@ -430,6 +504,7 @@ class App(ctk.CTk):
                                    "or choose a folder (for PPSSPP: its memstick folder).", "muted")
             if found and not self.settings["psp_dir"]:
                 self._set_target(str(self._sticks[0]))
+            self._refresh_requests()        # a PSP that was just plugged in may be asking for stories
 
     def _on_target_menu(self, choice: str) -> None:
         if choice.startswith("Choose folder"):
@@ -452,12 +527,31 @@ class App(ctk.CTk):
             self.target_menu.set("Not set")
             self.target_label.configure(
                 text="Connect your PSP with USB mode on, then press Rescan - or choose a folder.")
+        self._refresh_requests(announce)
+
+    def _refresh_requests(self, announce: bool = True) -> None:
+        """Look for stories asked for in the reader's Browse screen, and offer to get them."""
+        self._requests = read_requests(self._books_dir) if self._books_dir is not None else []
+        count = len(self._requests)
+        if count:
+            self.requests_button.configure(text=f"Get the {_stories(count)} asked for on the PSP")
+            self.requests_button.grid()
+        else:
+            self.requests_button.grid_remove()
+        ids = [request.work_id for request in self._requests]
+        if announce and ids != self._announced:
+            self._announced = ids
+            if count:
+                names = ", ".join(f"“{request.label}”" for request in self._requests[:3])
+                more = f" and {count - 3} more" if count > 3 else ""
+                self.log(f"The PSP asks for {_stories(count)}: {names}{more}.", "muted")
         self._update_send_state()
 
     def _update_send_state(self) -> None:
         ready = self._books_dir is not None and not self._busy()
         _enable(self.send_all_button, ready and bool(self._rows))
         _enable(self.install_button, ready, accent=False)
+        _enable(self.requests_button, ready and bool(self._requests))
         for row in self._rows:
             _enable(row.send_button, ready)
 
@@ -470,7 +564,7 @@ class App(ctk.CTk):
             return
         jobs = parse_inputs(self.links.get("1.0", "end"))
         if not jobs:
-            self.set_status("Paste at least one AO3 work link first.")
+            self.set_status("Paste at least one AO3 link first.")
             return
         self.links.delete("1.0", "end")
         self._run(lambda: self._download_worker(jobs))
@@ -479,20 +573,35 @@ class App(ctk.CTk):
         if self._busy():
             return
         names = filedialog.askopenfilenames(
-            title="Choose files saved with AO3's Download > HTML button",
-            filetypes=[("AO3 HTML download", "*.html *.htm"), ("All files", "*.*")])
+            title="Choose HTML files saved from AO3 (a story's Download > HTML, or a saved listing)",
+            filetypes=[("HTML saved from AO3", "*.html *.htm"), ("All files", "*.*")])
         jobs = [Job(label=Path(n).name, file=Path(n)) for n in names]
         if jobs:
             self._run(lambda: self._download_worker(jobs))
 
     def send_one(self, story: Story) -> None:
         if not self._busy() and self._books_dir is not None:
-            self._run(lambda: self._send_worker([story]))
+            self._run(lambda: self._send_worker([story], []))
+
+    def send_catalog(self, info: CatalogInfo) -> None:
+        if not self._busy() and self._books_dir is not None:
+            self._run(lambda: self._send_worker([], [info]))
 
     def send_all(self) -> None:
         if not self._busy() and self._books_dir is not None:
-            stories = [row.story for row in self._rows]
-            self._run(lambda: self._send_worker(stories))
+            stories = [row.item for row in self._rows if isinstance(row.item, Story)]
+            catalogs = [row.item for row in self._rows if isinstance(row.item, CatalogInfo)]
+            self._run(lambda: self._send_worker(stories, catalogs))
+
+    def get_requests(self) -> None:
+        """Download the stories the PSP asked for, and send them to it."""
+        if self._busy() or self._books_dir is None:
+            return
+        requests = read_requests(self._books_dir)       # as the list is now, not when last looked at
+        if requests:
+            self._run(lambda: self._requests_worker(requests))
+        else:
+            self._refresh_requests()
 
     def install_reader_app(self) -> None:
         if self._busy() or self._books_dir is None:
@@ -522,67 +631,144 @@ class App(ctk.CTk):
 
     # -- worker threads (no Tk calls in here: only self._events.put) --------
 
-    def _download_worker(self, jobs: list[Job]) -> None:
+    def _attempt(self, job: Job, index: int, total: int, fetcher: Fetcher, options: BundleOptions):
+        """Run job number ``index`` of ``total``.
+
+        Returns ``(result, None)``, or ``(None, error)`` after logging why
+        not.  Only a cancellation is raised.
+        """
         put = self._events.put
-        options = BundleOptions(include_notes=bool(self.settings["include_notes"]),
-                                ascii_punctuation=bool(self.settings["ascii_punctuation"]))
-        allow_adult = bool(self.settings["allow_adult"])
-        auto_send = bool(self.settings["auto_send"]) and self._books_dir is not None
-        fetcher = Fetcher(on_status=lambda m: put(("status", m)), cancel=self._cancel)
-        done = 0
-        for index, job in enumerate(jobs):
-            if self._cancel.is_set():
-                break
-            put(("job", index, len(jobs), job.label))
-            try:
-                result = run_job(
-                    job, self.output_dir, options, fetcher=fetcher, allow_adult=allow_adult,
-                    on_status=lambda m: put(("status", m)),
-                    on_progress=lambda i, n, k=index: put(("progress", (k + i / n) / len(jobs))))
-            except CancelledError:
-                put(("log", "Cancelled.", "muted"))
-                break
-            except AdultContentError as exc:
-                put(("log", f"{job.label}: {exc}", "warn"))
-                continue
-            except AO3Error as exc:
-                put(("log", f"{job.label}: {exc}", "bad"))
-                continue
-            except Exception as exc:                                  # noqa: BLE001
-                put(("log", f"{job.label}: unexpected error: {exc!r}", "bad"))
-                continue
-            done += 1
-            verb = "Updated" if result.updated_existing else "Saved"
+        put(("job", index, total, job.label))
+        try:
+            result = run_job(
+                job, self.output_dir, options, fetcher=fetcher,
+                allow_adult=bool(self.settings["allow_adult"]),
+                pages=int(self.settings["catalog_pages"] or DEFAULT_PAGES),
+                on_status=lambda m: put(("status", m)),
+                on_progress=lambda i, n: put(("progress", (index + i / max(n, 1)) / total)))
+        except CancelledError:
+            raise
+        except AdultContentError as exc:
+            put(("log", f"{job.label}: {exc}", "warn"))
+            return None, exc
+        except AO3Error as exc:
+            put(("log", f"{job.label}: {exc}", "bad"))
+            return None, exc
+        except Exception as exc:                                      # noqa: BLE001
+            put(("log", f"{job.label}: unexpected error: {exc!r}", "bad"))
+            return None, exc
+        verb = "Updated" if result.updated_existing else "Saved"
+        if isinstance(result, CatalogResult):
+            put(("log", f"{verb} the catalog “{result.name}” - {result.works:,} "
+                        f"work{'s' if result.works != 1 else ''} to browse on the PSP", "ok"))
+        else:
             put(("log", f"{verb} “{result.title}” by {result.author} - "
                         f"{result.chapters} chapters, {result.words:,} words", "ok"))
-            for warning in result.warnings:
-                put(("log", warning, "warn"))
-            put(("refresh",))
-            if auto_send:
-                try:
-                    send_to_psp(result.path, self._books_dir)
-                    put(("log", f"Sent “{result.title}” to the PSP.", "ok"))
-                except OSError as exc:
-                    put(("log", f"Could not copy to the PSP: {exc}", "bad"))
+        for warning in result.warnings:
+            put(("log", warning, "warn"))
+        put(("refresh",))
+        return result, None
+
+    def _deliver(self, result, books: Path) -> bool:
+        """Copy a fresh story or catalog to the PSP.  True if it got there."""
+        put = self._events.put
+        try:
+            if isinstance(result, CatalogResult):
+                send_catalog(result.path, books)
+                put(("log", f"Sent the catalog “{result.name}” to the PSP.", "ok"))
+            else:
+                send_to_psp(result.path, books)
+                put(("log", f"Sent “{result.title}” to the PSP.", "ok"))
+        except OSError as exc:
+            put(("log", f"Could not copy to the PSP: {exc.strerror or exc}", "bad"))
+            return False
+        return True
+
+    def _bundle_options(self) -> BundleOptions:
+        return BundleOptions(include_notes=bool(self.settings["include_notes"]),
+                             ascii_punctuation=bool(self.settings["ascii_punctuation"]))
+
+    def _download_worker(self, jobs: list[Job]) -> None:
+        put = self._events.put
+        options = self._bundle_options()
+        books = self._books_dir if self.settings["auto_send"] else None
+        fetcher = Fetcher(on_status=lambda m: put(("status", m)), cancel=self._cancel)
+        done = 0
+        try:
+            for index, job in enumerate(jobs):
+                if self._cancel.is_set():
+                    break
+                result, error = self._attempt(job, index, len(jobs), fetcher, options)
+                if error is not None:
+                    continue
+                done += 1
+                if books is not None:
+                    self._deliver(result, books)
+        except CancelledError:
+            put(("log", "Cancelled.", "muted"))
         put(("finished", f"{done} of {len(jobs)} downloaded." if len(jobs) > 1 else ""))
 
-    def _send_worker(self, stories: list[Story]) -> None:
+    def _requests_worker(self, requests: list[Request]) -> None:
+        """Download what was asked for on the PSP and send it there."""
         put = self._events.put
+        options = self._bundle_options()
+        books = self._books_dir
+        fetcher = Fetcher(on_status=lambda m: put(("status", m)), cancel=self._cancel)
         sent = 0
+        try:
+            for index, request in enumerate(requests):
+                if self._cancel.is_set():
+                    break
+                job = Job(label=request.label, work_id=request.work_id)
+                result, error = self._attempt(job, index, len(requests), fetcher, options)
+                if isinstance(error, WorkNotFoundError):
+                    # deleted or hidden since the catalog was made: asking again will not help
+                    try:
+                        remove_request(books, request.work_id)
+                        put(("log", f"“{request.label}” was taken off the PSP's list of requests.", "muted"))
+                    except OSError:
+                        pass
+                # anything else that failed stays on the list, for the next time
+                if error is None and self._deliver(result, books):
+                    sent += 1
+                    try:
+                        remove_request(books, request.work_id)      # (sending it does this too)
+                    except OSError:
+                        pass
+        except CancelledError:
+            put(("log", "Cancelled.", "muted"))
+        put(("finished", f"{sent} of the {_stories(len(requests))} asked for "
+                         f"{'is' if sent == 1 else 'are'} on the PSP now."))
+
+    def _send_worker(self, stories: list[Story], catalogs: list[CatalogInfo]) -> None:
+        put = self._events.put
+        total = len(stories) + len(catalogs)
+        sent = copied = 0
         for index, story in enumerate(stories):
             if self._cancel.is_set():
                 break
             put(("status", f"Copying “{story.title}” to the PSP…"))
             try:
                 send_to_psp(story.path, self._books_dir,
-                            progress=lambda i, n, k=index: put(("progress", (k + i / n) / len(stories))))
+                            progress=lambda i, n, k=index: put(("progress", (k + i / n) / total)))
             except OSError as exc:
                 put(("log", f"Could not copy “{story.title}”: {exc.strerror or exc}", "bad"))
                 continue
             sent += 1
             put(("log", f"Sent “{story.title}” to the PSP.", "ok"))
-        put(("finished", f"{sent} stor{'y' if sent == 1 else 'ies'} copied to {self._books_dir}"
-             if sent else ""))
+        for info in catalogs:
+            if self._cancel.is_set():
+                break
+            try:
+                send_catalog(info.path, self._books_dir)
+            except OSError as exc:
+                put(("log", f"Could not copy the catalog “{info.name}”: {exc.strerror or exc}", "bad"))
+                continue
+            copied += 1
+            put(("log", f"Sent the catalog “{info.name}” to the PSP.", "ok"))
+        parts = ([_stories(sent)] if sent else []) + \
+                ([f"{copied} catalog{'s' if copied != 1 else ''}"] if copied else [])
+        put(("finished", f"{' and '.join(parts)} copied to {self._books_dir.parent}" if parts else ""))
 
     def _reader_worker(self) -> None:
         put = self._events.put
@@ -631,7 +817,7 @@ class App(ctk.CTk):
                     self.set_status(event[1])
                     self.download_button.configure(text="Download")
                     self._worker = None
-                    self._update_send_state()
+                    self._refresh_requests()        # (also brings the buttons back)
         except queue.Empty:
             pass
         self.after(80, self._drain_events)

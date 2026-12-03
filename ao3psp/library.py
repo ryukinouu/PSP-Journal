@@ -35,7 +35,7 @@ __all__ = ["Story", "list_stories", "find_memory_sticks", "resolve_books_dir",
            "send_to_psp", "delete_story", "find_eboot", "install_reader",
            "download_reader", "downloaded_reader", "ReaderDownloadError",
            "Request", "read_requests", "write_requests", "remove_request",
-           "send_catalogs", "delete_catalog",
+           "send_catalog", "send_catalogs", "delete_catalog",
            "APP_FOLDER", "READER_URL", "REQUESTS_FILE"]
 
 APP_FOLDER = "AO3Reader"
@@ -164,7 +164,11 @@ def resolve_books_dir(selected: Path) -> Path:
 
 def send_to_psp(story_dir: Path, books_dir: Path,
                 progress: Optional[Callable[[int, int], None]] = None) -> Path:
-    """Copy one story folder into the reader's books folder."""
+    """Copy one story folder into the reader's books folder.
+
+    If the story was asked for on the PSP (see :func:`read_requests`), that
+    request is done with and comes off the list.
+    """
     story_dir = Path(story_dir)
     dest = Path(books_dir) / story_dir.name
     dest.mkdir(parents=True, exist_ok=True)
@@ -182,6 +186,10 @@ def send_to_psp(story_dir: Path, books_dir: Path,
             shutil.copyfile(src, target)
         if progress:
             progress(i, len(files))
+    try:
+        remove_request(books_dir, read_meta(story_dir).get("work_id", ""))
+    except OSError:
+        pass                            # the story is there; the list is a convenience
     return dest
 
 
@@ -203,8 +211,18 @@ def _same_file(a: Path, b: Path) -> bool:
 # catalogs and requests
 # ---------------------------------------------------------------------------
 
+def send_catalog(path: Path, books_dir: Path) -> Path:
+    """Copy one catalog file next to the PSP's books folder."""
+    path = Path(path)
+    dest = Path(books_dir).parent / CATALOG_FOLDER
+    dest.mkdir(parents=True, exist_ok=True)
+    if not _same_file(path, dest / path.name):
+        shutil.copyfile(path, dest / path.name)
+    return dest / path.name
+
+
 def send_catalogs(library_dir: Path, books_dir: Path) -> int:
-    """Copy the library's catalogs next to the PSP's books folder.
+    """Copy all of the library's catalogs to the PSP.
 
     Returns how many there are on the PSP afterwards that came from here.
     Catalogs already on the PSP that the library does not have are left
@@ -212,13 +230,8 @@ def send_catalogs(library_dir: Path, books_dir: Path) -> int:
     """
     source = Path(library_dir) / CATALOG_FOLDER
     files = sorted(source.glob("*.txt")) if source.is_dir() else []
-    if not files:
-        return 0
-    dest = Path(books_dir).parent / CATALOG_FOLDER
-    dest.mkdir(parents=True, exist_ok=True)
     for src in files:
-        if not _same_file(src, dest / src.name):
-            shutil.copyfile(src, dest / src.name)
+        send_catalog(src, books_dir)
     return len(files)
 
 
@@ -230,7 +243,10 @@ def delete_catalog(path: Path, books_dir: Optional[Path] = None) -> None:
         return                          # only ever a file in a catalog folder
     path.unlink(missing_ok=True)
     if books_dir is not None:
-        (Path(books_dir).parent / CATALOG_FOLDER / path.name).unlink(missing_ok=True)
+        try:
+            (Path(books_dir).parent / CATALOG_FOLDER / path.name).unlink(missing_ok=True)
+        except OSError:
+            pass                        # the PSP is not plugged in: its copy stays until it is replaced
 
 
 @dataclass
