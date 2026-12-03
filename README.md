@@ -9,8 +9,8 @@ The project has two halves that meet at a small, documented file format:
 
 | | | |
 | --- | --- | --- |
-| **Downloader** | Python, desktop | Paste AO3 links into a window; it fetches each work, converts it (formatting, work skins and all) and copies it to the PSP. |
-| **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, dark and light themes, bookmarks. Developed for the PSP-3000, and frugal enough for every other model. |
+| **Downloader** | Python, desktop | Paste AO3 links into a window; it fetches each work, converts it (formatting, work skins and all) and copies it to the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead. |
+| **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, dark and light themes, bookmarks, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
 
 ![The desktop downloader](docs/screenshots/downloader.png)
 
@@ -23,6 +23,7 @@ The project has two halves that meet at a small, documented file format:
 
 - [Quick start](#quick-start)
 - [The downloader](#the-downloader)
+- [Browsing on the PSP](#browsing-on-the-psp)
 - [The reader](#the-reader)
 - [Memory Stick layout](#memory-stick-layout)
 - [Building the reader](#building-the-reader)
@@ -53,8 +54,8 @@ the [latest build](https://github.com/ryukinouu/AO3PSP/releases/tag/latest)
 and puts it in place. (Run from the source, it installs the reader you have
 [built yourself](#building-the-reader) if there is one.)
 
-**3.** Press **Send all stories to PSP**. That is the whole workflow; the
-sections below are the details.
+**3.** Press **Send all to PSP**. That is the whole workflow; the sections
+below are the details.
 
 The PSP needs custom firmware (or any other way of running homebrew) to start
 an unsigned `EBOOT.PBP`.
@@ -110,6 +111,44 @@ What the conversion takes care of:
 Re-downloading a story updates it in place (new chapters, edits) and keeps
 your bookmark.
 
+## Browsing on the PSP
+
+The PSP cannot reach AO3 by itself (its browser and its network software are
+too old for today's web), and the reader is an offline program by design.
+What it can do is show you a list that the downloader brought along, and
+remember what you picked:
+
+1. **Make a catalog.** Paste the link of a page that lists works: a tag
+   (`…/tags/Fluff/works`), a search or a filtered listing, your bookmarks, a
+   series, an author's works, a collection. The downloader reads the first
+   pages of that listing (100 works unless you choose otherwise) and keeps
+   only what the listing says about each work: title, author, tags, summary,
+   word count, kudos. That is one or two kilobytes a work, so a thousand
+   works is a megabyte or two.
+2. **Send it to the PSP** with the catalog's **Send to PSP** button, or with
+   everything else by **Send all to PSP**.
+3. **Browse.** In the reader, □ in the library opens *Browse*. Pick a
+   catalog, look through its works, open one to read its summary and tags,
+   and press ✕ on the ones you want. They are marked *Requested*, and written
+   to a small file on the Memory Stick.
+4. **Next time the PSP is plugged in**, the downloader shows **Get the
+   stories asked for on the PSP**. One press downloads them, sends them over
+   and takes them off the list.
+
+A catalog is a snapshot. Making it again from the same link updates it;
+**Remove** deletes it from the computer and from a connected PSP. Listings
+that need an account (your own private bookmarks, works restricted to
+registered users) cannot be fetched: open the page in your browser, save it
+(Ctrl+S) and give the saved file to **Import HTML file…**, which makes a
+one-page catalog of it.
+
+From the command line:
+
+```sh
+python fetch_ao3.py "https://archiveofourown.org/tags/Fluff/works" --pages 2 --send-to E:/
+python fetch_ao3.py --requests --send-to E:/      # download what was asked for on the PSP
+```
+
 ### Being a good guest on AO3
 
 AO3 is run by volunteers and asks automated tools to be gentle. The
@@ -119,12 +158,17 @@ downloader:
   pretend to be a browser and does not try to get around the Archive's bot
   protection;
 - makes **one request per work** (the "entire work" page), never one per
-  chapter;
+  chapter, and one per page of a listing you asked for a catalog of: twenty
+  works to a request, five pages unless you choose more, twenty-five at the
+  most;
 - waits at least five seconds between requests and backs off, for minutes if
   need be, when the Archive says it is busy;
 - does not log in, so works restricted to registered users are out of reach.
   For those, and whenever the Archive is turning bots away, use AO3's own
   **Download → HTML** button and drop the file on **Import HTML file…**
+- only ever fetches what you asked for by name: a link you pasted, or a
+  story you picked on the PSP. A catalog is read from the listing's own
+  pages and does not open the works on it.
 
 Adult-rated works are only fetched after you tick the box saying you want
 them.
@@ -147,7 +191,7 @@ story is a short original one that ships with the tests.
 | ✕ | Open | Next page |
 | ○ | Back | Back to the chapter list (saves your place) |
 | △ | Dark / light theme | Dark / light theme |
-| □ | | Text size: small, medium, large, extra large |
+| □ | Library: Browse | Text size: small, medium, large, extra large |
 | D-pad ← → | | Previous / next chapter (press twice) |
 | Analog stick | | Scroll smoothly, at any speed |
 | START | | Save your place now |
@@ -171,6 +215,25 @@ story is a short original one that ships with the tests.
 - The screen is kept awake while you read, and allowed to sleep if you put
   the PSP down for ten minutes.
 
+### Browse
+
+□ in the library lists the [catalogs](#browsing-on-the-psp) on the Memory
+Stick.
+
+| Button | List of catalogs | A catalog's works | A work's page |
+| --- | --- | --- | --- |
+| D-pad ↑ ↓, L / R | Move | Move | Scroll, page |
+| ✕ | Open | Open the work's page | Ask for the story, or take that back |
+| □ | | Ask for the story, or take that back | Text size |
+| D-pad ← → | | | Previous / next work |
+| ○ | Back to the library | Back | Back |
+
+A work's page is its summary, tags and numbers, shown in the same view that
+shows chapters, so the text size, font and theme you read with apply. Works
+you have asked for say *Requested*; works that are already in the library
+say *On PSP* (asking for one of those again fetches its new chapters). Your
+requests are saved the moment you make them.
+
 ## Memory Stick layout
 
 ```
@@ -180,20 +243,24 @@ ms0:/                              (the Memory Stick)
         └── AO3Reader/
             ├── EBOOT.PBP          the reader; fonts are built in
             ├── settings.dat       created by the reader (theme, text size)
-            └── books/
-                ├── Bellflower/
-                │   ├── meta.txt
-                │   ├── about.txt
-                │   ├── ch01.txt
-                │   ├── ch02.txt
-                │   ├── …
-                │   └── save.dat   created by the reader (your place)
-                └── Another_Story/
-                    └── …
+            ├── requests.txt       created by the reader (stories you asked for)
+            ├── books/
+            │   ├── Bellflower/
+            │   │   ├── meta.txt
+            │   │   ├── about.txt
+            │   │   ├── ch01.txt
+            │   │   ├── ch02.txt
+            │   │   ├── …
+            │   │   └── save.dat   created by the reader (your place)
+            │   └── Another_Story/
+            │       └── …
+            └── catalog/
+                └── Works_in_Fluff.txt
 ```
 
 By hand: create `PSP/GAME/AO3Reader/`, copy `EBOOT.PBP` into it, and copy
-story folders from `output/` into `PSP/GAME/AO3Reader/books/`. The downloader's
+story folders from `output/` into `PSP/GAME/AO3Reader/books/` and catalogs
+from `output/catalog/` into `PSP/GAME/AO3Reader/catalog/`. The downloader's
 **Send to PSP** buttons do exactly this, and never overwrite a `save.dat`.
 
 The reader appears under **Game → Memory Stick** as *AO3 Reader*.
@@ -237,10 +304,16 @@ always the current code.
                    work page      CSS → markup         chNN.txt
                                        ▲
                                   ao3psp.css, ao3psp.textnorm
+
+  ao3psp.fetch ──► ao3psp.catalog ─────────────────────────────────► catalog/<listing>.txt
+  a listing's      the blurbs on its pages → one file
+  pages
+                   ao3psp.library ◄───────────────────────────────── requests.txt
+                   downloads what was asked for, as above
 ```
 
-The file format in the middle is specified in
-[docs/FORMAT.md](docs/FORMAT.md). It is plain text with a handful of
+The file formats in the middle are specified in
+[docs/FORMAT.md](docs/FORMAT.md). They are plain text with a handful of
 `{tags}`, chosen so that the PSP never has to parse HTML or CSS and can
 find its place in a file with nothing more than a byte offset. Chapters are
 stored as paragraphs rather than pre-wrapped lines: the PSP breaks the lines
@@ -248,7 +321,7 @@ itself, which is what allows proportional fonts and a choice of text size.
 
 ### Reader internals
 
-The reader is about 4,000 lines of C in `psp_reader/src`, split so that only
+The reader is about 6,000 lines of C in `psp_reader/src`, split so that only
 one file knows it is running on a PSP:
 
 | File | Role |
@@ -261,6 +334,7 @@ one file knows it is running on a PSP:
 | `layout.c` | Streaming line breaker: chapter file → index of display lines. |
 | `reader.c` | The reading view: scrolling, paging, drawing. |
 | `library.c`, `save.c` | Story folders, `meta.txt`, bookmarks, settings. |
+| `catalog.c` | Catalogs to browse, and the list of stories asked for. |
 | `ui.c`, `main.c` | Themes, lists, bars, toasts; the screens and the main loop. |
 
 A few decisions worth explaining:
@@ -301,6 +375,14 @@ the battery, which is the point of an e-reader.
 and memory-stick handles do not survive that, so the text window opens,
 reads and closes each time it refills.
 
+**A work's page in a catalog is a chapter that happens to be part of a
+file.** A catalog of a thousand works is a megabyte of text, and nothing
+about it is loaded except a list entry per work: title, author, numbers, and
+the byte range of its page. Opening a work points the layout engine and the
+reading view at that range of the catalog file, so summaries and tags get
+everything chapters have (wrapping, text sizes, themes, paging) without a
+second renderer.
+
 **Fonts are compiled into the executable** (`src/assets.S`), about 1.4 MB
 for eleven faces, so `EBOOT.PBP` is the entire install.
 
@@ -311,7 +393,13 @@ desktop and can be driven by a script that presses buttons, saves
 screenshots and records what is on screen at each stop (which chapter, how
 far in, text size, theme, the message shown). CI plays that script with no
 display attached and compares the record with an expected file, so "X opens
-the chapter" and "START saves the page" are tested on every push.
+the chapter", "START saves the page" and "X asks for the story" are tested
+on every push.
+
+**The two halves are tested against each other.** The catalogs the reader's
+tests browse are not written by hand: the downloader makes them from the
+saved listing pages its own tests parse, and a test fails if the files in
+the repository are not what it would write today.
 
 ### Limits
 
@@ -328,7 +416,7 @@ pip install -r requirements-dev.txt
 python -m pytest tests                       # downloader: parser, CSS engine, converter, …
 
 cd psp_reader
-make -f desktop.mk test                      # reader: layout engine unit tests
+make -f desktop.mk test                      # reader: unit tests (layout engine, catalogs, requests)
 make -f desktop.mk                           # reader as a desktop program
 build/desktop/ao3reader path/to/AO3Reader    # folder that contains books/
 make -f desktop.mk shots                     # end-to-end test: scripted run, checked; saves screenshots
@@ -339,9 +427,10 @@ D-pad, `Z` = ✕, `X` = ○, `T` = △, `S` = □, `A`/`D` = L/R, Space = START,
 Tab = SELECT, `[` `]` = analog stick.
 
 The same script runs on the real build: `python tools/run_in_ppsspp.py
---ppsspp path/to/ppsspp` installs `EBOOT.PBP` and the sample story into
-PPSSPP's memory stick, plays `psp_reader/tests/autotest.txt`, makes the same
-comparison and collects the screenshots. With `--download` it tests the build
+--ppsspp path/to/ppsspp` installs `EBOOT.PBP`, the sample story and the
+sample catalogs into PPSSPP's memory stick, plays
+`psp_reader/tests/autotest.txt`, makes the same comparisons and collects the
+screenshots. With `--download` it tests the build
 that CI released, which needs no toolchain on your machine.
 
 The downloader's executable is made with [PyInstaller](https://pyinstaller.org):
@@ -361,16 +450,16 @@ Repository layout:
 ```
 fetch_ao3.py          entry point of the downloader
 fetch_ao3.spec        how the downloader is packaged as AO3PSP.exe
-ao3psp/               downloader package (fetch, parse, CSS, convert, bundle, GUI)
+ao3psp/               downloader package (fetch, parse, CSS, convert, bundle, catalogs, GUI)
 tests/                pytest suite and HTML fixtures
 psp_reader/
   Makefile            PSP build
   desktop.mk          desktop build and tests
   src/                the reader
   assets/             embedded fonts, menu icon and backdrop
-  tests/              C unit tests, sample story, autotest script
-tools/                font subsetting, art and screenshot scripts
-docs/FORMAT.md        the story bundle format
+  tests/              C unit tests, sample story and catalogs, autotest script
+tools/                font subsetting, art, sample catalog and screenshot scripts
+docs/FORMAT.md        the file formats: story folders, catalogs, requests
 ```
 
 `tools/build_fonts.py` regenerates the embedded fonts from their upstream

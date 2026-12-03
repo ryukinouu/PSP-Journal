@@ -1,19 +1,30 @@
-# Story bundle format (version 1)
+# File formats (version 1)
 
-The downloader writes one folder per story. The PSP reader reads those
-folders and nothing else, so this document is the whole contract between the
+The downloader and the PSP reader never talk to each other: they exchange
+files on the Memory Stick. This document is the whole contract between the
 two halves of the project.
 
 ```
-books/
-└── Bellflower/
-    ├── meta.txt       story details and the chapter list
-    ├── about.txt      "About this story" page (optional)
-    ├── ch01.txt       chapters, in reading order
-    ├── ch02.txt
-    ├── …
-    └── save.dat       written by the reader: your place in the story
+PSP/GAME/AO3Reader/
+├── books/                 stories, one folder each       downloader → reader
+│   └── Bellflower/
+│       ├── meta.txt       story details and the chapter list
+│       ├── about.txt      "About this story" page (optional)
+│       ├── ch01.txt       chapters, in reading order
+│       ├── ch02.txt
+│       ├── …
+│       └── save.dat       written by the reader: your place in the story
+├── catalog/               works to browse, one file per listing   downloader → reader
+│   └── Works_in_Lighthouses.txt
+└── requests.txt           the works asked for while browsing      reader → downloader
 ```
+
+- [Story folders](#story-folders): [meta.txt](#metatxt), [chapter files](#chapter-files),
+  [characters](#characters), [save.dat](#savedat)
+- [Catalogs](#catalogs)
+- [requests.txt](#requeststxt)
+
+## Story folders
 
 Everything the downloader writes is UTF-8 text with `\n` line endings and no
 byte-order mark. The reader also accepts `\r\n` and a BOM, so files edited by
@@ -23,7 +34,7 @@ Folder names are ASCII (`A–Z a–z 0–9 _`), at most 48 characters, derived f
 the title. If two different works would get the same name, the second gets
 its work id appended (`Title_12345678`).
 
-## meta.txt
+### meta.txt
 
 `key: value` lines, then a blank line, then the chapter table.
 
@@ -59,8 +70,9 @@ ch02.txt<TAB>6417<TAB>The Bonds of Training
 * Each value is a single line. Unknown keys are ignored, so later versions
   can add more.
 * The reader uses `title`, `author`, `words` and `chapters` for the library
-  list; the rest is shown on the *About* page, which is pre-rendered into
-  `about.txt`.
+  list, and `work_id` to tell which works of a [catalog](#catalogs) are
+  already on the PSP; the rest is shown on the *About* page, which is
+  pre-rendered into `about.txt`.
 * A chapter row is `file name`, `word count`, `title`, separated by tabs. The
   title may be empty; the reader then shows "Chapter N".
 * Chapter files are named `chNN.txt`, zero-padded to at least two digits
@@ -69,7 +81,7 @@ ch02.txt<TAB>6417<TAB>The Bonds of Training
 If `meta.txt` is missing, the reader lists every `.txt` file in the folder as
 a chapter, in name order. A folder of plain text files is a valid story.
 
-## Chapter files
+### Chapter files
 
 A chapter is a sequence of **blocks** separated by a blank line (a line that
 is empty or holds nothing but spaces). A block is a paragraph, a heading, a
@@ -79,7 +91,7 @@ break.
 Formatting is written as tags in braces. A file with no tags at all is just
 paragraphs of text, and is a valid chapter.
 
-### Block tags
+#### Block tags
 
 Block tags only have meaning at the very start of a block, and several can be
 combined (`{quote}{dim}…`).
@@ -100,7 +112,7 @@ Consecutive `F` bubbles of the same colour are drawn as one continuous box,
 which is how multi-paragraph panels (letters, system messages, terminal
 windows) are represented.
 
-### Inline tags
+#### Inline tags
 
 Inline tags switch formatting on and off anywhere in a block.
 
@@ -121,7 +133,7 @@ Inline tags switch formatting on and off anywhere in a block.
 * `{{` is a literal `{`. Any other brace sequence that is not one of the
   tags above is shown as written.
 
-### Example
+#### Example
 
 ```
 {h1}{center}Chapter 2: Signal
@@ -140,7 +152,7 @@ We regret that we are no longer able to guarantee delivery.
 {hr}
 ```
 
-## Characters
+### Characters
 
 The reader's fonts cover Latin (including Vietnamese), Greek, Cyrillic,
 general punctuation, arrows, mathematical operators, box drawing, geometric
@@ -160,7 +172,7 @@ Non-breaking spaces (U+00A0) are kept and are never used as line-break
 points; the downloader uses them to preserve indentation in preformatted
 text.
 
-## save.dat
+### save.dat
 
 Written by the reader into the story's folder; the downloader never touches
 it, so re-downloading a story to pick up new chapters keeps your place.
@@ -184,3 +196,87 @@ survives a change of text size or font: the reader lays the chapter out again
 and finds the line containing that byte.
 
 A file that is the wrong size or fails the checksum is ignored.
+
+## Catalogs
+
+A catalog is what one AO3 listing (a tag, a search, someone's bookmarks, a
+series, an author's works) said about its works: enough to choose from on
+the PSP, without any of the stories themselves. It is a single text file in
+`catalog/`, named after the listing like a story folder is named after its
+title, and costs one to two kilobytes per work.
+
+```
+format: 1
+name: Works in Lighthouses
+source: https://archiveofourown.org/tags/Lighthouses/works
+updated: 2026-12-03
+works: 2
+total: 47
+
+{work=4000000001}
+title: The Keeper of Harrow Point
+author: AO3 Reader sample
+fandom: Original Work
+words: 1018
+chapters: 3/3
+kudos: 128
+
+{h1}{center}The Keeper of Harrow Point
+
+{center}by AO3 Reader sample
+
+{hr}
+
+{h3}Summary
+
+{quote}A new keeper, an old lamp, and a signal nobody has sent in forty years.
+
+{b}Tags: {/b}Lighthouses, Slow Burn
+
+{work=4000000002}
+title: Salt and Signal Fires
+…
+```
+
+* The file starts with `key: value` lines about the catalog. `name` is what
+  the reader lists it as (without one, the file name is used). `works` is
+  the number of works in the file and `total` the number in the whole
+  listing on AO3, which is larger when only its first pages were read.
+  `source` is the listing's address; the downloader uses it to update the
+  same file when the listing is read again. A catalog made from a saved page
+  has none.
+* A work starts at a line that is exactly `{work=N}`, where `N` is AO3's
+  number for the work.
+* The `key: value` lines that follow, up to the first blank line, are what
+  the reader shows in its list: `title`, `author`, `fandom`, `words`,
+  `chapters` (as AO3 writes it: `3/3`, `7/?`) and `kudos`. All are optional
+  and unknown keys are ignored.
+* Everything from there to the next `{work=N}` line, or the end of the file,
+  is the work's **page**: text in the [chapter markup](#chapter-files), with
+  the summary, the tags and the numbers. No line of a page can be mistaken
+  for the start of a work, because a brace in text is written `{{`.
+
+The reader reads a catalog once to build its list, remembering for each work
+where its page starts and ends, and then shows a page with the same code
+that shows a chapter, pointed at that range of bytes. It reads at most 100
+catalogs of at most 2,000 works each.
+
+## requests.txt
+
+Written by the reader, next to `books/`. One line for each work its owner
+asked for in a catalog:
+
+```
+4000000002<TAB>Salt and Signal Fires
+61971136<TAB>Bellflower
+```
+
+Only the number counts; the title is there for people, and may be missing.
+The reader rewrites the whole file whenever a request is made or taken back.
+
+The downloader reads the file when the PSP is connected, downloads each
+work, sends it to `books/` and removes its line. A line is also removed when
+AO3 says the work no longer exists; a work that could not be fetched for
+another reason (the Archive was busy, it is adult-rated and that was not
+allowed, it needs an account) stays on the list. When no lines are left the
+file is deleted.
