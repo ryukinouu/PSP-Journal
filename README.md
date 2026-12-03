@@ -1,4 +1,4 @@
-# AO3PSP
+# AO3-PSP
 
 [![CI](https://github.com/ryukinouu/AO3PSP/actions/workflows/ci.yml/badge.svg)](https://github.com/ryukinouu/AO3PSP/actions/workflows/ci.yml)
 
@@ -34,7 +34,7 @@ The project has two halves that meet at a small, documented file format:
 ## Quick start
 
 **1. The downloader.** On Windows, download
-[AO3PSP.exe](https://github.com/ryukinouu/AO3PSP/releases/download/latest/AO3PSP.exe)
+[AO3-PSP.exe](https://github.com/ryukinouu/AO3PSP/releases/download/latest/AO3-PSP.exe)
 and run it. There is nothing to install, Python included. The file is not
 code-signed, so the first time Windows asks whether you are sure: **More
 info → Run anyway**.
@@ -68,7 +68,7 @@ python fetch_ao3.py LINK [LINK ...]         # or straight from the command line
 python fetch_ao3.py --help
 ```
 
-`AO3PSP.exe` is the same program and takes the same arguments. Two things
+`AO3-PSP.exe` is the same program and takes the same arguments. Two things
 differ. It keeps its library in `Documents\AO3 Stories` rather than
 `output/`, since it has no source folder to keep it in (**Change…** in the
 app, or `-o`, picks another place). And being a windowed program it does not
@@ -290,7 +290,7 @@ build products.
 Every push is also built by GitHub Actions. When the tests and the builds
 pass on `main`, the workflow replaces the
 [latest build](https://github.com/ryukinouu/AO3PSP/releases/tag/latest)
-release with the new `EBOOT.PBP` and `AO3PSP.exe`, so those downloads are
+release with the new `EBOOT.PBP` and `AO3-PSP.exe`, so those downloads are
 always the current code.
 
 ## How it works
@@ -436,7 +436,7 @@ that CI released, which needs no toolchain on your machine.
 The downloader's executable is made with [PyInstaller](https://pyinstaller.org):
 
 ```sh
-pyinstaller fetch_ao3.spec                   # -> dist/AO3PSP.exe
+pyinstaller fetch_ao3.spec                   # -> dist/AO3-PSP.exe
 ```
 
 PyInstaller packages for the system it runs on, so this gives a Windows
@@ -449,7 +449,7 @@ Repository layout:
 
 ```
 fetch_ao3.py          entry point of the downloader
-fetch_ao3.spec        how the downloader is packaged as AO3PSP.exe
+fetch_ao3.spec        how the downloader is packaged as AO3-PSP.exe
 ao3psp/               downloader package (fetch, parse, CSS, convert, bundle, catalogs, GUI)
 tests/                pytest suite and HTML fixtures
 psp_reader/
@@ -469,7 +469,7 @@ reader can draw.
 
 ## Fonts and licences
 
-AO3PSP itself (the downloader, the reader, the tools, the tests and the
+AO3-PSP itself (the downloader, the reader, the tools, the tests and the
 artwork) is released under the [GPL-3.0-or-later licence](LICENSE). The fonts are other
 people's work and keep their own licences.
 
@@ -487,5 +487,5 @@ licences ask of modified versions. The licence texts are in
 
 Built with [SDL2](https://www.libsdl.org), SDL2_ttf, FreeType and the
 [pspdev](https://pspdev.github.io) toolchain; the downloader uses Requests,
-Beautiful Soup and CustomTkinter. `AO3PSP.exe` contains Python, Tcl/Tk and
+Beautiful Soup and CustomTkinter. `AO3-PSP.exe` contains Python, Tcl/Tk and
 those libraries, each under its own licence.

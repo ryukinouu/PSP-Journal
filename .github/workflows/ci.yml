@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
-      - name: Build AO3PSP.exe
+      - name: Build AO3-PSP.exe
         run: pyinstaller --noconfirm fetch_ao3.spec
       # the packaged program has to open its window, convert a story and
       # make a catalog unaided
@@ -33,10 +33,10 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          dist/AO3PSP.exe --self-test 2>&1 | tee try.log
-          dist/AO3PSP.exe tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
+          dist/AO3-PSP.exe --self-test 2>&1 | tee try.log
+          dist/AO3-PSP.exe tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
           test -f converted/The_Lighthouse_Letters/ch01.txt
-          dist/AO3PSP.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          dist/AO3-PSP.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
           test -f converted/catalog/Works_in_Lighthouses.txt
       - name: Why the packaged program failed
         if: failure()
@@ -45,8 +45,8 @@ jobs:
           test -f try.log && tail -n 9 try.log | sed 's/^/::error::/' || true
       - uses: actions/upload-artifact@v4
         with:
-          name: AO3PSP-windows
-          path: dist/AO3PSP.exe
+          name: AO3-PSP-windows
+          path: dist/AO3-PSP.exe
 
   reader-desktop:
     name: Reader (unit tests + headless run)
@@ -115,7 +115,7 @@ jobs:
           path: AO3Reader
       - uses: actions/download-artifact@v4
         with:
-          name: AO3PSP-windows
+          name: AO3-PSP-windows
       - name: Package the Memory Stick folder
         run: |
           mkdir -p AO3Reader/books
@@ -126,6 +126,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest AO3PSP.exe AO3Reader.zip AO3Reader/EBOOT.PBP \
+          gh release create latest AO3-PSP.exe AO3Reader.zip AO3Reader/EBOOT.PBP \
             --target "$GITHUB_SHA" --prerelease --title "Latest build" \
-            --notes "Built automatically from commit $GITHUB_SHA after all tests passed. AO3PSP.exe is the downloader for Windows; it needs no Python, and its Install reader app button puts the reader on the PSP for you. To do that by hand, unzip AO3Reader.zip into PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing PSP/GAME/AO3Reader/ folder)."
+            --notes "Built automatically from commit $GITHUB_SHA after all tests passed. AO3-PSP.exe is the downloader for Windows; it needs no Python, and its Install reader app button puts the reader on the PSP for you. To do that by hand, unzip AO3Reader.zip into PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing PSP/GAME/AO3Reader/ folder)."

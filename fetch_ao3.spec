@@ -3,7 +3,7 @@
 # PyInstaller recipe for the downloader as one executable that needs no Python:
 #
 #     pip install -r requirements-dev.txt
-#     pyinstaller fetch_ao3.spec          ->  dist/AO3PSP.exe  (dist/AO3PSP on macOS and Linux)
+#     pyinstaller fetch_ao3.spec          ->  dist/AO3-PSP.exe  (dist/AO3-PSP on macOS and Linux)
 #
 # PyInstaller packages for the system it runs on, so the Windows executable
 # has to be built on Windows.  CI does that on every push (see ci.yml).
@@ -28,7 +28,7 @@ exe = EXE(
     a.scripts,
     a.binaries,
     a.datas,
-    name="AO3PSP",
+    name="AO3-PSP",
     icon="ao3psp/assets/app.ico",
     console=False,          # a windowed program: no console behind the app
     upx=False,

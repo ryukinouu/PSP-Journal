@@ -323,7 +323,7 @@ def _http_get(url: str) -> bytes:
     from . import __version__
 
     try:
-        response = requests.get(url, headers={"User-Agent": f"AO3PSP/{__version__}"}, timeout=60)
+        response = requests.get(url, headers={"User-Agent": f"AO3-PSP/{__version__}"}, timeout=60)
     except requests.RequestException as exc:
         raise ReaderDownloadError("no connection to the download site") from exc
     if response.status_code != 200:

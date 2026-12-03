@@ -38,6 +38,8 @@ def settings_dir() -> Path:
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    # (the project's name before it gained its hyphen: kept, so that the
+    # preferences of an earlier version are still found)
     return base / "AO3PSP"
 
 

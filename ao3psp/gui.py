@@ -183,7 +183,7 @@ class App(ctk.CTk):
             self.settings["output_dir"] = str(output_dir)
         self.output_dir = Path(self.settings["output_dir"] or default_library())
 
-        self.title("AO3 to PSP")
+        self.title("AO3-PSP")
         if sys.platform == "win32" and ICON.is_file():
             try:
                 self.iconbitmap(str(ICON))          # title bar and taskbar
@@ -222,7 +222,7 @@ class App(ctk.CTk):
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.grid(row=0, column=0, columnspan=2, sticky="ew", padx=20, pady=(16, 6))
         header.grid_columnconfigure(1, weight=1)
-        ctk.CTkLabel(header, text="AO3 → PSP", font=ctk.CTkFont(size=24, weight="bold"),
+        ctk.CTkLabel(header, text="AO3-PSP", font=ctk.CTkFont(size=24, weight="bold"),
                      text_color=ACCENT).grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(header, text="Download stories from Archive of Our Own and read them on your PSP",
                      text_color=MUTED, font=ctk.CTkFont(size=13)

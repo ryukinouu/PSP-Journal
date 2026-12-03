@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AO3 -> PSP: download Archive of Our Own stories for the PSP reader.
+"""AO3-PSP: download Archive of Our Own stories for the PSP reader.
 
 Run with no arguments to open the desktop app:
 
@@ -18,7 +18,7 @@ screen, and --requests fetches the stories that were asked for there:
     python fetch_ao3.py --requests --send-to E:\\
 
 The same program is also packaged as a single executable that needs no Python
-(AO3PSP.exe; see fetch_ao3.spec).
+(AO3-PSP.exe; see fetch_ao3.spec).
 """
 
 from __future__ import annotations
