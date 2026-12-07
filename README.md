@@ -34,7 +34,7 @@ The project has two halves that meet at a small, documented file format:
 ## Quick start
 
 **1. The downloader.** On Windows, download
-[AO3-PSP.exe](https://github.com/ryukinouu/AO3PSP/releases/download/latest/AO3-PSP.exe)
+[AO3-PSP.exe](https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/AO3-PSP.exe)
 and run it. There is nothing to install, Python included. The file is not
 code-signed, so the first time Windows asks whether you are sure: **More
 info → Run anyway**.
@@ -50,7 +50,7 @@ python fetch_ao3.py               # opens the app
 
 **2. The reader.** Connect the PSP in USB mode (or pick an emulator's memory
 stick folder) and press **Install reader app** in the downloader. It fetches
-the [latest build](https://github.com/ryukinouu/AO3PSP/releases/tag/latest)
+the [latest build](https://github.com/ryukinouu/raven-suite-releases/releases/tag/read-latest)
 and puts it in place. (Run from the source, it installs the reader you have
 [built yourself](#building-the-reader) if there is one.)
 
@@ -294,9 +294,11 @@ build products.
 
 Every push is also built by GitHub Actions. When the tests and the builds
 pass on `main`, the workflow replaces the
-[latest build](https://github.com/ryukinouu/AO3PSP/releases/tag/latest)
+[latest build](https://github.com/ryukinouu/raven-suite-releases/releases/tag/read-latest)
 release with the new `EBOOT.PBP` and `AO3-PSP.exe`, so those downloads are
-always the current code.
+always the current code. That release lives in the public
+`raven-suite-releases` repository, where Raven Suite installs AO3-PSP from; the
+workflow writes to it with the `RELEASES_TOKEN` secret.
 
 ## How it works
 

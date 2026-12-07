@@ -42,8 +42,10 @@ APP_FOLDER = "AO3Reader"
 SAVE_FILE = "save.dat"
 REQUESTS_FILE = "requests.txt"
 
-# The reader as built by CI from the main branch (see .github/workflows/ci.yml).
-READER_URL = "https://github.com/ryukinouu/AO3PSP/releases/download/latest/EBOOT.PBP"
+# The latest reader build, from the public repository that holds the Raven Suite
+# downloads (this repository is private, so its own releases cannot be downloaded
+# by anyone else).
+READER_URL = "https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/EBOOT.PBP"
 PBP_MAGIC = b"\0PBP"
 
 

@@ -95,9 +95,14 @@ jobs:
           name: AO3Reader
           path: dist/AO3Reader/
 
-  # Once everything above has passed on main: replace the "latest" pre-release
-  # with this build, so the reader and the downloader can be had without
-  # building them.
+  # Once everything above has passed on main: replace the "read-latest"
+  # pre-release in the public raven-suite-releases repository with this build,
+  # so the reader and the downloader can be had without building them (this
+  # repository is private). Raven Suite installs and updates AO3-PSP from there,
+  # and the downloader's Install reader app button fetches EBOOT.PBP from there.
+  #
+  # Needs the secret RELEASES_TOKEN: a fine-grained token with Contents: read and
+  # write on ryukinouu/raven-suite-releases only.
   release:
     name: Publish latest build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -107,7 +112,7 @@ jobs:
     concurrency:
       group: release-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -122,10 +127,15 @@ jobs:
           zip -r AO3Reader.zip AO3Reader
       - name: Publish
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_REPO: ryukinouu/raven-suite-releases
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest AO3-PSP.exe AO3Reader.zip AO3Reader/EBOOT.PBP \
-            --target "$GITHUB_SHA" --prerelease --title "Latest build" \
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The RELEASES_TOKEN secret is not set, so this build cannot be published to $GH_REPO."
+            exit 1
+          fi
+          # the tag lives in the releases repository, on its own main branch
+          gh release delete read-latest --yes --cleanup-tag || true
+          gh release create read-latest AO3-PSP.exe AO3Reader.zip AO3Reader/EBOOT.PBP \
+            --prerelease --title "AO3-PSP latest build" \
             --notes "Built automatically from commit $GITHUB_SHA after all tests passed. AO3-PSP.exe is the downloader for Windows; it needs no Python, and its Install reader app button puts the reader on the PSP for you. To do that by hand, unzip AO3Reader.zip into PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing PSP/GAME/AO3Reader/ folder)."
