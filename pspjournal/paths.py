@@ -1,16 +1,24 @@
 """Where the downloader keeps its files.
 
+Stories are not among them: they are written straight onto the PSP's memory
+stick (see ``library.py``).  What is kept on the computer is a downloaded
+reader, the preferences, and - only when the PSP could not be written to - a
+story waiting to be moved over.
+
 Run from a checkout (``python psp_journal.py``) everything stays inside the
-checkout: stories in ``output/``, a downloaded reader in ``dist/latest/``.
+checkout: a waiting story in ``output/``, a downloaded reader in
+``dist/latest/``.
 
 The packaged program (``psp_journal.spec``) has no checkout.  It is a single
 file that unpacks itself into a temporary folder and deletes that folder
-when it exits, so nothing may be kept beside the code: stories go to the
-user's Documents folder, and everything else to the per-user settings folder.
+when it exits, so nothing may be kept beside the code: a waiting story goes
+to the user's Documents folder, and everything else to the per-user settings
+folder.
 
-The project was called AO3-PSP before it was PSP-Journal.  Folders made
-under the old name are still found: the library keeps being used where it
-is, and the preferences are copied over once.
+Until December 2026 the library was a folder on the computer, and before
+that the project was called AO3-PSP.  Folders from both times are still
+found: their stories are offered to be moved to the PSP, and the preferences
+are copied over once.
 """
 
 from __future__ import annotations
@@ -21,7 +29,7 @@ import sys
 from pathlib import Path
 
 __all__ = ["FROZEN", "CHECKOUT", "ICON", "settings_dir", "documents_dir",
-           "default_library", "downloads_root"]
+           "default_library", "computer_libraries", "downloads_root"]
 
 # True inside the packaged program (PyInstaller sets sys.frozen).
 FROZEN = bool(getattr(sys, "frozen", False))
@@ -81,13 +89,36 @@ def documents_dir() -> Path:
 
 
 def default_library() -> Path:
-    """Where stories are written until the user chooses another folder."""
+    """The folder on the computer for a story that could not be written to the PSP.
+
+    It was the library itself while that was kept on the computer.
+    """
     if not FROZEN:
         return CHECKOUT / "output"
     documents = documents_dir()
     library, old = documents / LIBRARY_NAME, documents / OLD_LIBRARY_NAME
     # stories downloaded under the old name stay where their owner knows them
     return old if old.is_dir() and not library.exists() else library
+
+
+def computer_libraries(chosen: str = "") -> list[Path]:
+    """Every folder on the computer that may hold stories from before.
+
+    ``chosen`` is the library folder of the preferences, if one was ever
+    set.  The folder for waiting stories comes first; the others are the
+    places a library was kept in earlier days.
+    """
+    folders = [Path(chosen)] if chosen else []
+    folders.append(default_library())
+    if FROZEN:
+        documents = documents_dir()
+        folders += [documents / LIBRARY_NAME, documents / OLD_LIBRARY_NAME]
+    unique: list[Path] = []
+    for folder in folders:
+        if all(os.path.normcase(os.path.abspath(folder)) != os.path.normcase(os.path.abspath(seen))
+               for seen in unique):
+            unique.append(folder)
+    return unique
 
 
 def downloads_root() -> Path:

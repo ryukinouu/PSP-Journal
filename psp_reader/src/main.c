@@ -63,6 +63,9 @@ enum {
     SCREEN_BROWSE, SCREEN_CATALOG, SCREEN_WORK,         /* catalogs of ones that are not */
 };
 
+/* A question laid over a list, waiting for its answer. */
+enum { CONFIRM_NONE, CONFIRM_STORY, CONFIRM_CATALOG };
+
 /* A scripted run: buttons and screenshots from autotest.txt (see below). */
 typedef struct {
     char *text;
@@ -120,6 +123,7 @@ typedef struct {
 
     bool options_open;
     int options_sel;
+    int confirm;            /* CONFIRM_*: "Remove this story?" about the selected row */
 
     Script script;
     FILE *log;              /* scripted runs: shots/log.txt, everything that happened */
@@ -282,7 +286,10 @@ static void describe_screen(const App *a, bool exact, char *out, size_t cap)
     out[0] = '\0';
     switch (a->screen) {
     case SCREEN_LIBRARY:
-        appendf(out, cap, "library, row %d of %d", a->lib_list.sel + 1, a->lib_list.count);
+        if (a->lib.count == 0)
+            appendf(out, cap, "library, no stories");
+        else
+            appendf(out, cap, "library, row %d of %d", a->lib_list.sel + 1, a->lib_list.count);
         break;
     case SCREEN_CHAPTERS:
         appendf(out, cap, "chapter list, row %d of %d", a->ch_list.sel + 1, a->ch_list.count);
@@ -323,6 +330,8 @@ static void describe_screen(const App *a, bool exact, char *out, size_t cap)
     }
     appendf(out, cap, ", %s", theme_words[CLAMP(a->settings.theme, 0, THEME_COUNT - 1)]);
     if (a->options_open) appendf(out, cap, ", options open");
+    if (a->confirm == CONFIRM_STORY) appendf(out, cap, ", asking to remove the story");
+    if (a->confirm == CONFIRM_CATALOG) appendf(out, cap, ", asking to remove the catalog");
     if (toast) appendf(out, cap, ", toast \"%s\"", toast);
 }
 
@@ -668,13 +677,90 @@ static void toggle_request(App *a, int index)
     }
 }
 
+/* ---- removing ------------------------------------------------------------ */
+
+/*
+ * Delete the story in row `index` of the library from the Memory Stick,
+ * bookmark and all.  Asked for with START and confirmed (see handle_confirm).
+ */
+static void remove_story(App *a, int index)
+{
+    char dir[sizeof(a->lib.items[0].dir)];
+    Uint32 started;
+    bool gone;
+
+    str_copy(dir, sizeof(dir), a->lib.items[index].dir);
+    /* a long story is hundreds of files, which takes a moment: say so first */
+    ui_toast("Removing" ELLIPSIS, a->now, 60000);
+    present(a);
+    ui_toast_clear();
+
+    started = SDL_GetTicks();
+    gone = library_delete_story(a->books_dir, dir);
+    if (!a->script.active) a->now = SDL_GetTicks();
+    app_log(a, "remove story %s: %s, %u ms", dir, gone ? "gone" : "not all of it could be deleted",
+            (unsigned)(SDL_GetTicks() - started));
+    if (gone) {
+        library_remove(&a->lib, index);
+        ui_toast("Story removed", a->now, 1500);
+    } else {
+        /* some of it may be gone: show what is there now */
+        library_free(&a->lib);
+        library_scan(&a->lib, a->books_dir);
+        ui_toast("This story could not be removed", a->now, 2500);
+    }
+    list_reset(&a->lib_list, a->lib.count, index, LIB_ROWS);
+    a->dirty = true;
+}
+
+/* The same for the catalog in row `index` of Browse.  What was asked for
+ * from it stays asked for. */
+static void remove_catalog(App *a, int index)
+{
+    char file[sizeof(a->catalogs.items[0].file)];
+    bool gone;
+
+    str_copy(file, sizeof(file), a->catalogs.items[index].file);
+    gone = catalog_delete(a->catalog_dir, file);
+    app_log(a, "remove catalog %s: %s", file, gone ? "gone" : "could not be deleted");
+    catalog_list_free(&a->catalogs);
+    catalog_list_scan(&a->catalogs, a->catalog_dir);
+    list_reset(&a->cat_list, a->catalogs.count, index, LIB_ROWS);
+    ui_toast(gone ? "Catalog removed" : "This catalog could not be removed", a->now, gone ? 1500 : 2500);
+    a->dirty = true;
+}
+
 /* ---- input --------------------------------------------------------------- */
+
+/* "Remove this story?": X removes, anything that means "back" keeps it. */
+static void handle_confirm(App *a, const Input *in)
+{
+    int what = a->confirm;
+
+    if (in->pressed & (BTN_CIRCLE | BTN_START | BTN_SELECT)) {
+        a->confirm = CONFIRM_NONE;
+        a->dirty = true;
+        return;
+    }
+    if (!(in->pressed & BTN_CROSS)) return;
+    a->confirm = CONFIRM_NONE;
+    if (what == CONFIRM_STORY && a->lib.count > 0)
+        remove_story(a, a->lib_list.sel);
+    else if (what == CONFIRM_CATALOG && a->catalogs.count > 0)
+        remove_catalog(a, a->cat_list.sel);
+    a->dirty = true;
+}
 
 static void handle_library(App *a, const Input *in)
 {
     if (list_input(&a->lib_list, in->pressed, in->repeat, LIB_ROWS)) a->dirty = true;
     if (in->pressed & BTN_SQUARE) {
         open_browse(a);
+        return;
+    }
+    if ((in->pressed & BTN_START) && a->lib.count > 0) {
+        a->confirm = CONFIRM_STORY;
+        a->dirty = true;
         return;
     }
     if ((in->pressed & BTN_CROSS) && a->lib.count > 0) {
@@ -689,6 +775,11 @@ static void handle_browse(App *a, const Input *in)
     if (in->pressed & BTN_CIRCLE) {
         catalog_list_free(&a->catalogs);
         a->screen = SCREEN_LIBRARY;
+        a->dirty = true;
+        return;
+    }
+    if ((in->pressed & BTN_START) && a->catalogs.count > 0) {
+        a->confirm = CONFIRM_CATALOG;
         a->dirty = true;
         return;
     }
@@ -826,6 +917,10 @@ static void handle_input(App *a, const Input *in)
         handle_options(a, in);
         return;
     }
+    if (a->confirm) {
+        handle_confirm(a, in);
+        return;
+    }
     if (in->pressed & BTN_TRIANGLE) set_theme(a, a->settings.theme + 1);
     if (in->pressed & BTN_SELECT) {
         a->options_open = true;
@@ -855,23 +950,26 @@ static void draw_row_selection(Canvas *c, int y)
 static void draw_library(App *a, Canvas *c)
 {
     static const Hint hints[] = {
-        {GLYPH_CROSS, "Open"}, {GLYPH_SQUARE, "Browse"}, {GLYPH_TRIANGLE, "Theme"},
-        {"SELECT", "Options"}, {"HOME", "Quit"},
+        {GLYPH_CROSS, "Open"}, {GLYPH_SQUARE, "Browse"}, {"START", "Remove"},
+        {GLYPH_TRIANGLE, "Theme"}, {"SELECT", "Options"}, {"HOME", "Quit"},
+    };
+    static const Hint empty_hints[] = {
+        {GLYPH_SQUARE, "Browse"}, {GLYPH_TRIANGLE, "Theme"}, {"SELECT", "Options"}, {"HOME", "Quit"},
     };
     char buf[240], count[24];
 
     if (a->lib.count == 0) {
-        /* say where stories go as their owner finds it on the Memory Stick:
-         * the app's own folder, whatever it is called there */
+        /* say where stories are kept as their owner finds it on the Memory
+         * Stick: the app's own folder, whatever it is called there */
         const char *place = strstr(a->books_dir, ":/");
 
-        snprintf(buf, sizeof(buf), "story folders into %.200s", place ? place + 2 : a->books_dir);
+        snprintf(buf, sizeof(buf), "%.200s on the Memory Stick.", place ? place + 2 : a->books_dir);
         ui_header_home(c, NULL);
         ui_app_tile(c, SCREEN_W / 2 - 16, 54, 32);
         ui_message(c, "No stories yet",
-                   "Use \"Send to PSP\" in " APP_NAME " on your computer, or copy",
-                   buf, "on the Memory Stick.");
-        ui_footer(c, hints + 1, ARRAY_LEN(hints) - 1);
+                   "Connect the PSP to your computer by USB and download",
+                   "stories with " APP_NAME " there. They are kept in", buf);
+        ui_footer(c, empty_hints, ARRAY_LEN(empty_hints));
         return;
     }
 
@@ -1010,8 +1108,11 @@ static void draw_reader(App *a, Canvas *c)
 static void draw_browse(App *a, Canvas *c)
 {
     static const Hint hints[] = {
-        {GLYPH_CROSS, "Open"}, {GLYPH_CIRCLE, "Library"}, {GLYPH_TRIANGLE, "Theme"},
-        {"SELECT", "Options"},
+        {GLYPH_CROSS, "Open"}, {GLYPH_CIRCLE, "Library"}, {"START", "Remove"},
+        {GLYPH_TRIANGLE, "Theme"}, {"SELECT", "Options"},
+    };
+    static const Hint empty_hints[] = {
+        {GLYPH_CIRCLE, "Library"}, {GLYPH_TRIANGLE, "Theme"}, {"SELECT", "Options"},
     };
     char buf[160], count[24], total[24];
 
@@ -1022,9 +1123,9 @@ static void draw_browse(App *a, Canvas *c)
     if (a->catalogs.count == 0) {
         ui_message(c, "No catalogs yet",
                    "In " APP_NAME " on your computer, paste the link of an AO3",
-                   "tag, search or bookmarks page, then send it to the PSP.",
+                   "tag, search or bookmarks page while the PSP is connected.",
                    "Stories you ask for here are downloaded next time.");
-        ui_footer(c, hints + 1, ARRAY_LEN(hints) - 1);
+        ui_footer(c, empty_hints, ARRAY_LEN(empty_hints));
         return;
     }
 
@@ -1197,6 +1298,32 @@ static void draw_options(App *a, Canvas *c)
     ui_text(c, FONT_UI_SMALL, x + 18, y + 163, info, theme.dim);
 }
 
+/* "Remove this story?", over the list it was asked from. */
+static void draw_confirm(App *a, Canvas *c)
+{
+    static const Hint hints[] = {{GLYPH_CROSS, "Remove"}, {GLYPH_CIRCLE, "Keep"}};
+    bool story = a->confirm == CONFIRM_STORY;
+    const char *name;
+    int w = 344, h = 118;
+    int x = (SCREEN_W - w) / 2, y = (SCREEN_H - h) / 2;
+
+    if (story ? a->lib.count == 0 : a->catalogs.count == 0) return;
+    name = story ? a->lib.items[a->lib_list.sel].title : a->catalogs.items[a->cat_list.sel].name;
+
+    gfx_blend_rect(c, 0, 0, SCREEN_W, SCREEN_H, theme.scrim, 150);
+    ui_panel(c, x, y, w, h, 12, theme.panel, theme.outline);
+    ui_text(c, FONT_UI_TITLE, x + 16, y + 25, story ? "Remove this story?" : "Remove this catalog?", theme.text);
+    ui_text_fit(c, FONT_UI_BOLD, x + 16, y + 47, w - 32, name, theme.text);
+    ui_text(c, FONT_UI_SMALL, x + 16, y + 65,
+            story ? "It is deleted from the Memory Stick, and your bookmark with it."
+                  : "It is deleted from the Memory Stick. What you asked for stays.",
+            theme.dim);
+    ui_text(c, FONT_UI_SMALL, x + 16, y + 79,
+            story ? "Download it again to have it back." : "Make it again on your computer to have it back.",
+            theme.dim);
+    ui_hints(c, x + 16, y + h - 13, hints, ARRAY_LEN(hints));
+}
+
 static void draw(App *a, Canvas *c)
 {
     gfx_clear(c, theme.bg);
@@ -1215,6 +1342,7 @@ static void draw(App *a, Canvas *c)
     default: break;
     }
     if (a->options_open) draw_options(a, c);
+    if (a->confirm) draw_confirm(a, c);
     ui_toast_draw(c, a->now);
     a->toast_shown = ui_toast_active(a->now);
 }

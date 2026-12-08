@@ -405,8 +405,9 @@ def test_command_line_gets_what_the_psp_asked_for(tmp_path, fixture_html, monkey
     out = capsys.readouterr().out
     assert "The PSP asks for 2 stories." in out and "taken off the PSP's list" in out
 
-    with pytest.raises(SystemExit):
-        psp_journal.main(["--requests"])              # which PSP?
+    # with no PSP named and none connected there is nobody to ask
+    assert psp_journal.main(["--requests"]) == 2
+    assert "No PSP found" in capsys.readouterr().out
 
 
 # -- pages saved from the browser ----------------------------------------------

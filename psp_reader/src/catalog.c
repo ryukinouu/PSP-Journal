@@ -164,6 +164,18 @@ void catalog_list_free(CatalogList *list)
     list->count = 0;
 }
 
+bool catalog_delete(const char *dir, const char *file)
+{
+    char path[PATH_MAX_LEN];
+    size_t n = strlen(file);
+
+    /* one .txt file inside catalog/, by name: nothing that could lead elsewhere */
+    if (!dir[0] || file[0] == '.' || strpbrk(file, "/\\:")) return false;
+    if (n <= 4 || strcasecmp(file + n - 4, ".txt") != 0) return false;
+    path_join(path, sizeof(path), dir, file);
+    return path[0] && remove(path) == 0;
+}
+
 /* ---- one catalog --------------------------------------------------------- */
 
 /* The work being read ends at file offset `at`. */

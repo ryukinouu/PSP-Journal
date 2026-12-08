@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
 #include "stream.h"
 
@@ -200,6 +201,90 @@ int library_find_work(const Library *lib, uint32_t work_id)
         if (lib->items[i].work_id == work_id) return i;
     }
     return -1;
+}
+
+/* ---- removing a story ---------------------------------------------------- */
+
+/* The names in a folder, one after the other, each ending with NUL. */
+typedef struct {
+    char *text;
+    size_t len, cap;
+    int count;
+} Names;
+
+static bool add_name(Names *names, const char *name)
+{
+    size_t need = strlen(name) + 1;
+
+    if (names->len + need > names->cap) {
+        size_t cap = names->cap ? names->cap * 2 : 1024;
+        char *grown;
+        while (cap < names->len + need) cap *= 2;
+        grown = realloc(names->text, cap);
+        if (!grown) return false;
+        names->text = grown;
+        names->cap = cap;
+    }
+    memcpy(names->text + names->len, name, need);
+    names->len += need;
+    names->count++;
+    return true;
+}
+
+bool library_delete_story(const char *books_dir, const char *story_dir)
+{
+    char dir[PATH_MAX_LEN], path[PATH_MAX_LEN];
+    Names names = {NULL, 0, 0, 0};
+    struct dirent *e;
+    const char *name;
+    bool listed = true;
+    size_t n;
+    DIR *d;
+
+    /* one folder inside books/, by name: nothing that could lead elsewhere */
+    if (!books_dir[0] || !story_dir[0] || story_dir[0] == '.' || strpbrk(story_dir, "/\\:")) return false;
+    path_join(path, sizeof(path), books_dir, story_dir);
+    if (!path[0]) return false;             /* too long: "" + "/" would be the root */
+    path_join(dir, sizeof(dir), path, "/");
+    if (!dir[0]) return false;
+
+    /* list the folder first, then delete: a folder that changes while it is
+     * being read can skip entries */
+    d = open_dir(dir);
+    if (!d) return false;
+    while ((e = readdir(d)) != NULL) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+        if (!add_name(&names, e->d_name)) {
+            listed = false;
+            break;
+        }
+    }
+    closedir(d);
+
+    /* meta.txt goes last: until then the story keeps its name in the library,
+     * should the PSP be switched off half-way */
+    name = names.text;
+    for (int i = 0; i < names.count; i++, name += strlen(name) + 1) {
+        if (strcasecmp(name, "meta.txt") == 0) continue;
+        path_join(path, sizeof(path), dir, name);
+        if (path[0]) remove(path);
+    }
+    free(names.text);
+    if (!listed) return false;
+    path_join(path, sizeof(path), dir, "meta.txt");
+    if (path[0]) remove(path);
+
+    /* the folder itself; it stays if something in it could not be deleted */
+    n = strlen(dir);
+    dir[n - 1] = '\0';
+    return rmdir(dir) == 0;
+}
+
+void library_remove(Library *lib, int index)
+{
+    if (index < 0 || index >= lib->count) return;
+    memmove(&lib->items[index], &lib->items[index + 1], (size_t)(lib->count - index - 1) * sizeof(Story));
+    lib->count--;
 }
 
 /* ---- book ---------------------------------------------------------------- */

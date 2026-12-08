@@ -134,6 +134,7 @@ class CatalogResult:
     total: int = 0
     updated_existing: bool = False
     warnings: list[str] = field(default_factory=list)
+    kept_back: str = ""                 # as for a story: see pipeline.run_job
 
 
 @dataclass

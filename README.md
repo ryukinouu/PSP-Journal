@@ -6,16 +6,24 @@ Read stories from [Archive of Our Own](https://archiveofourown.org) offline on a
 PlayStation Portable. PSP-Journal is **Read** in
 [Raven Suite](https://raven-suite.com/), and wears its look.
 
-It was called AO3-PSP until December 2026. Nothing has to be moved: a library
-in `Documents\AO3 Stories` and a Memory Stick with a `PSP/GAME/AO3Reader`
-folder keep being used as they are, and the preferences are carried over.
+**Your stories live on the PSP.** The downloader puts them straight onto the
+Memory Stick and shows what is there; the computer keeps no library of its
+own. You remove a story on the PSP itself, or from the downloader while the
+PSP is connected.
+
+It was called AO3-PSP until December 2026. A Memory Stick with a
+`PSP/GAME/AO3Reader` folder keeps being used as it is, and the preferences
+are carried over. Stories that an earlier version kept on the computer (in
+`Documents\AO3 Stories` or `Documents\PSP-Journal`) are not lost: the
+downloader lists them as *Still on this computer* and moves them to the PSP
+when you say so.
 
 The project has two halves that meet at a small, documented file format:
 
 | | | |
 | --- | --- | --- |
-| **Downloader** | Python, desktop | Paste AO3 links into a window; it fetches each work, converts it (formatting, work skins and all) and copies it to the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead. |
-| **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, dark, light and pink themes, bookmarks, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
+| **Downloader** | Python, desktop | Paste AO3 links into a window; it fetches each work, converts it (formatting, work skins and all) and writes it onto the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead. |
+| **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, dark, light and pink themes, bookmarks, removing what you have finished, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
 
 ![The desktop downloader](docs/screenshots/downloader.png)
 
@@ -53,14 +61,16 @@ pip install -r requirements.txt
 python psp_journal.py               # opens the app
 ```
 
-**2. The reader.** Connect the PSP in USB mode (or pick an emulator's memory
-stick folder) and press **Install reader app** in the downloader. It fetches
-the [latest build](https://github.com/ryukinouu/raven-suite-releases/releases/tag/read-latest)
+**2. The reader.** Connect the PSP with its USB cable and choose **USB
+Connection** in its Settings menu (or pick an emulator's memory stick
+folder). The downloader notices it by itself. Press **Install reader app**:
+it fetches the
+[latest build](https://github.com/ryukinouu/raven-suite-releases/releases/tag/read-latest)
 and puts it in place. (Run from the source, it installs the reader you have
 [built yourself](#building-the-reader) if there is one.)
 
-**3.** Press **Send all to PSP**. That is the whole workflow; the sections
-below are the details.
+**3.** Paste a story's link and press **Download to PSP**. That is the whole
+workflow; the sections below are the details.
 
 The PSP needs custom firmware (or any other way of running homebrew) to start
 an unsigned `EBOOT.PBP`.
@@ -73,25 +83,55 @@ python psp_journal.py LINK [LINK ...]         # or straight from the command lin
 python psp_journal.py --help
 ```
 
-`PSP-Journal.exe` is the same program and takes the same arguments. Two things
-differ. It keeps its library in `Documents\PSP-Journal` rather than
-`output/`, since it has no source folder to keep it in (**Change…** in the
-app, or `-o`, picks another place). And being a windowed program it does not
-hold on to a terminal: it prints there, but the prompt comes back first.
+`PSP-Journal.exe` is the same program and takes the same arguments. One
+thing differs: being a windowed program it does not hold on to a terminal.
+It prints there, but the prompt comes back first.
 
 Paste one link per line. Any link that points into a work is fine, including
 chapter links such as
 `https://archiveofourown.org/works/61971136/chapters/158469586`. Each story
-becomes a folder:
+becomes a folder on the PSP's Memory Stick:
 
 ```
-output/
+PSP/GAME/PSPJournal/books/
 └── Bellflower/
     ├── meta.txt       title, author, tags, …, and the chapter list
     ├── about.txt      an "About this story" page
     ├── ch01.txt
     ├── ch02.txt
     └── …
+```
+
+### The library is on the PSP
+
+The list in the window, **On your PSP**, is read from the Memory Stick: the
+stories and catalogs that are there, and how much room is left. Nothing is
+kept on the computer.
+
+- **Downloading needs the PSP.** With no PSP connected the window says so
+  and **Download to PSP** waits. Plugging the PSP in, or unplugging it, is
+  noticed within a couple of seconds.
+- **Remove** deletes a story or a catalog from the PSP, after asking. The
+  reader can do the same without a computer: START in its library.
+- **If the PSP goes away in the middle** (the cable is pulled, the Memory
+  Stick is full), the story that was just fetched is not thrown away and AO3
+  is not asked for it twice: it waits on the computer under **Still on this
+  computer**, with a **Move to PSP** button. Moving copies it over and then
+  deletes it from the computer.
+- **A library from an earlier version** is found in the same way. Everything
+  in `Documents\AO3 Stories`, `Documents\PSP-Journal` or the folder you had
+  chosen is listed under *Still on this computer*; **Move all to PSP** takes
+  it over in one go. Your place in a story that is already on the PSP is
+  kept, and a newer download on the PSP is never replaced by an older one
+  from the computer.
+
+From the command line, the stories go to the PSP that is connected, or to
+the one you name:
+
+```sh
+python psp_journal.py LINK                    # onto the connected PSP
+python psp_journal.py LINK --send-to E:/      # onto this Memory Stick (or PPSSPP's memstick folder)
+python psp_journal.py LINK -o some/folder     # into a folder instead, for copying by hand
 ```
 
 What the conversion takes care of:
@@ -153,19 +193,19 @@ remember what you picked:
    pages of that listing (100 works unless you choose otherwise) and keeps
    only what the listing says about each work: title, author, tags, summary,
    word count, kudos. That is one or two kilobytes a work, so a thousand
-   works is a megabyte or two.
-2. **Send it to the PSP** with the catalog's **Send to PSP** button, or with
-   everything else by **Send all to PSP**.
-3. **Browse.** In the reader, □ in the library opens *Browse*. Pick a
+   works is a megabyte or two. The catalog is written onto the PSP like a
+   story is.
+2. **Browse.** In the reader, □ in the library opens *Browse*. Pick a
    catalog, look through its works, open one to read its summary and tags,
    and press ✕ on the ones you want. They are marked *Requested*, and written
    to a small file on the Memory Stick.
-4. **Next time the PSP is plugged in**, the downloader shows **Get the
-   stories asked for on the PSP**. One press downloads them, sends them over
-   and takes them off the list.
+3. **Next time the PSP is plugged in**, the downloader shows **Get the
+   stories asked for on the PSP**. One press downloads them onto the PSP and
+   takes them off the list.
 
 A catalog is a snapshot. Making it again from the same link updates it;
-**Remove** deletes it from the computer and from a connected PSP. Listings
+**Remove** in the downloader, or START in the reader's list of catalogs,
+deletes it from the PSP. Listings
 that need an account (your own private bookmarks, works restricted to
 registered users) cannot be fetched, and at times the Archive turns all
 automated tools away. Either way: open the page in your browser, save it
@@ -175,8 +215,8 @@ twenty works, and the pages of one listing add up to one catalog.
 From the command line:
 
 ```sh
-python psp_journal.py "https://archiveofourown.org/tags/Fluff/works" --pages 2 --send-to E:/
-python psp_journal.py --requests --send-to E:/      # download what was asked for on the PSP
+python psp_journal.py "https://archiveofourown.org/tags/Fluff/works" --pages 2
+python psp_journal.py --requests                    # download what was asked for on the PSP
 ```
 
 ## The reader
@@ -201,10 +241,13 @@ story is a short original one that ships with the tests.
 | □ | Library: Browse | Text size: small, medium, large, extra large |
 | D-pad ← → | | Previous / next chapter (press twice) |
 | Analog stick | | Scroll smoothly, at any speed |
-| START | | Save your place now |
+| START | Library: remove the story | Save your place now |
 | SELECT | Options | Options: theme, text size, serif or sans |
 | HOME | Quit (saves your place) | Quit (saves your place) |
 
+- **Removing a story** is START on it in the library. The reader names the
+  story and asks first: ✕ removes it from the Memory Stick, with your place
+  in it; ○ keeps it. This is how you make room, and it needs no computer.
 - **Paging on at the end of a chapter** takes you to the next one, and
   paging back at the top returns to the end of the previous one. Chapter
   changes always take two presses, so a stray button never loses your page.
@@ -224,6 +267,8 @@ story is a short original one that ships with the tests.
 - The screen is kept awake while you read, and allowed to sleep if you put
   the PSP down for ten minutes.
 
+![START in the library: the reader asks before it removes a story](docs/screenshots/reader-remove.png)
+
 ### Browse
 
 □ in the library lists the [catalogs](#browsing-on-the-psp) on the Memory
@@ -239,6 +284,7 @@ Stick.
 | ✕ | Open | Open the work's page | Ask for the story, or take that back |
 | □ | | Ask for the story, or take that back | Text size |
 | D-pad ← → | | | Previous / next work |
+| START | Remove the catalog (asks first) | | |
 | ○ | Back to the library | Back | Back |
 
 A work's page is its summary, tags and numbers, shown in the same view that
@@ -271,22 +317,24 @@ ms0:/                              (the Memory Stick)
                 └── Works_in_Fluff.txt
 ```
 
-By hand: create `PSP/GAME/PSPJournal/`, copy `EBOOT.PBP` into it, and copy
-story folders from `output/` into `PSP/GAME/PSPJournal/books/` and catalogs
-from `output/catalog/` into `PSP/GAME/PSPJournal/catalog/`. The downloader's
-**Send to PSP** buttons do exactly this, and never overwrite a `save.dat`.
+This is the whole library: the downloader writes it, lists it and removes
+from it, and never overwrites a `save.dat`. By hand: create
+`PSP/GAME/PSPJournal/`, copy `EBOOT.PBP` into it, and copy story folders
+(made with `-o some/folder`) into `PSP/GAME/PSPJournal/books/` and catalogs
+from `some/folder/catalog/` into `PSP/GAME/PSPJournal/catalog/`. Deleting a
+story's folder by hand removes the story.
 
 The reader appears under **Game → Memory Stick** as *PSP-Journal*. It works
 from whichever folder its `EBOOT.PBP` is in, so a Memory Stick that has
 `PSP/GAME/AO3Reader/` from before the project was renamed keeps that folder:
-the downloader goes on sending there, and **Install reader app** updates the
+the downloader goes on writing there, and **Install reader app** updates the
 reader in it.
 
 ### Trying it in an emulator
 
 [PPSSPP](https://www.ppsspp.org) works the same way. Point the downloader's
-PSP target at PPSSPP's `memstick` folder, install and send as above, then
-open `memstick/PSP/GAME/PSPJournal/EBOOT.PBP` from PPSSPP.
+PSP target at PPSSPP's `memstick` folder, install and download as above,
+then open `memstick/PSP/GAME/PSPJournal/EBOOT.PBP` from PPSSPP.
 
 ## Building the reader
 

@@ -4,6 +4,10 @@ The downloader and the PSP reader never talk to each other: they exchange
 files on the Memory Stick. This document is the whole contract between the
 two halves of the project.
 
+The Memory Stick is also where the library is. The downloader writes these
+files there directly and keeps no copy; either half may remove a story (its
+folder with everything in it) or a catalog (its file).
+
 ```
 PSP/GAME/PSPJournal/
 ├── books/                 stories, one folder each       downloader → reader
@@ -276,7 +280,7 @@ Only the number counts; the title is there for people, and may be missing.
 The reader rewrites the whole file whenever a request is made or taken back.
 
 The downloader reads the file when the PSP is connected, downloads each
-work, sends it to `books/` and removes its line. A line is also removed when
+work into `books/` and removes its line. A line is also removed when
 AO3 says the work no longer exists; a work that could not be fetched for
 another reason (the Archive was busy, it is adult-rated and that was not
 allowed, it needs an account) stays on the list. When no lines are left the

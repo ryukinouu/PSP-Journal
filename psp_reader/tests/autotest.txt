@@ -179,4 +179,42 @@ tap down
 tap cross
 wait 30
 shot 34_reading_pink
+
+# back to the library, in the dark theme.  START asks before it removes the
+# story; circle keeps it
+tap circle
+wait 10
+tap circle
+wait 20
+tap triangle
+wait 10
+tap start
+wait 10
+shot 35_remove_story
+tap circle
+wait 10
+shot 36_story_kept
+
+# Browse: remove the catalog that was open.  What was asked for from it stays
+# asked for (tests/requests.expected)
+tap square
+wait 20
+tap start
+wait 10
+shot 37_remove_catalog
+tap cross
+wait 10
+shot 38_catalog_removed
+wait 100
+tap circle
+wait 20
+
+# and now the story, for good: files, bookmark and folder
+tap start
+wait 10
+tap cross
+wait 20
+shot 39_story_removed
+wait 110
+shot 40_library_empty
 quit

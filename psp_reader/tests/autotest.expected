@@ -34,3 +34,9 @@
 32_library_pink: library, row 1 of 1, pink
 33_chapters_pink: chapter list, row 1 of 5, bookmark in chapter 3, pink
 34_reading_pink: chapter 1, start, 16 px, pink
+35_remove_story: library, row 1 of 1, dark, asking to remove the story
+36_story_kept: library, row 1 of 1, dark
+37_remove_catalog: browse, row 2 of 2, 1 requested, dark, asking to remove the catalog
+38_catalog_removed: browse, row 1 of 1, 1 requested, dark, toast "Catalog removed"
+39_story_removed: library, no stories, dark, toast "Story removed"
+40_library_empty: library, no stories, dark

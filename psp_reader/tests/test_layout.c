@@ -1,6 +1,7 @@
 /*
  * Unit tests for the markup tokenizer, the streaming layout engine, the
- * reader of catalogs and requests, and the settings file.
+ * reader of catalogs and requests, the settings file, and the removing of
+ * stories and catalogs.
  *
  * These run on the build machine (make -f desktop.mk test): the code under
  * test has no SDL or PSP dependency, and glyph widths come from a fake font
@@ -10,9 +11,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "catalog.h"
 #include "layout.h"
+#include "library.h"
 #include "markup.h"
 #include "save.h"
 #include "stream.h"
@@ -1087,6 +1091,175 @@ static void test_settings(void)
     remove(path);
 }
 
+/* ---- removing stories and catalogs --------------------------------------- */
+
+static void make_dir(const char *path)
+{
+#ifdef _WIN32
+    mkdir(path);
+#else
+    mkdir(path, 0777);
+#endif
+}
+
+static void put_file(const char *dir, const char *name, const char *text)
+{
+    char path[700];
+    FILE *fp;
+
+    snprintf(path, sizeof(path), "%s%s", dir, name);
+    fp = fopen(path, "wb");
+    if (!fp || fputs(text, fp) < 0) {
+        printf("cannot write %s\n", path);
+        exit(2);
+    }
+    fclose(fp);
+}
+
+static bool is_there(const char *dir, const char *name)
+{
+    char path[700];
+    struct stat st;
+
+    snprintf(path, sizeof(path), "%s%s", dir, name);
+    return stat(path, &st) == 0;
+}
+
+static void drop(const char *dir, const char *name)
+{
+    char path[700];
+
+    snprintf(path, sizeof(path), "%s%s", dir, name);
+    if (remove(path) != 0) rmdir(path);
+}
+
+static void test_remove(void)
+{
+    static const char meta_one[] =
+        "format: 1\ntitle: One\nauthor: A\nwork_id: 11\nwords: 20\nchapters: 2\n\n"
+        "[chapters]\nch01.txt\t10\tFirst\nch02.txt\t10\tSecond\n";
+    static const char meta_two[] =
+        "format: 1\ntitle: Two\nauthor: B\nwork_id: 22\nwords: 10\nchapters: 1\n\n"
+        "[chapters]\nch01.txt\t10\tOnly\n";
+    char top[520], books[560], catalogs[560], one[600], two[600], mixed[600], sub[640];
+    char long_name[PATH_MAX_LEN + 8];
+    Bookmark mark = {1, 5, 500, 750};
+    CatalogList list;
+    Library lib;
+
+    printf("removing\n");
+    snprintf(top, sizeof(top), "%sremove_test/", tmp_dir);
+    snprintf(books, sizeof(books), "%sbooks/", top);
+    snprintf(catalogs, sizeof(catalogs), "%scatalog/", top);
+    snprintf(one, sizeof(one), "%sStory_One/", books);
+    snprintf(two, sizeof(two), "%sStory_Two/", books);
+    snprintf(mixed, sizeof(mixed), "%sMixed/", books);
+    snprintf(sub, sizeof(sub), "%spictures/", mixed);
+    make_dir(top);
+    make_dir(books);
+    make_dir(catalogs);
+    make_dir(one);
+    make_dir(two);
+    make_dir(mixed);
+    make_dir(sub);
+
+    put_file(top, "outside.txt", "not a story\n");
+    put_file(one, "meta.txt", meta_one);
+    put_file(one, "about.txt", "About.\n");
+    put_file(one, "ch01.txt", "First.\n");
+    put_file(one, "ch02.txt", "Second.\n");
+    put_file(one, "notes.md", "something its owner put there\n");
+    put_file(one, ".hidden", "and this\n");
+    CHECK(save_write(one, &mark));
+    put_file(two, "meta.txt", meta_two);
+    put_file(two, "ch01.txt", "Only.\n");
+    put_file(mixed, "ch01.txt", "A text file dropped in by hand.\n");
+    put_file(sub, "kept.txt", "not the reader's to delete\n");
+    put_file(catalogs, "Works_in_A.txt", "format: 1\nname: Works in A\nworks: 0\ntotal: 0\n");
+    put_file(catalogs, "Works_in_B.txt", "format: 1\nname: Works in B\nworks: 0\ntotal: 0\n");
+    put_file(catalogs, "notes.md", "not a catalog\n");
+
+    library_scan(&lib, books);
+    CHECK_INT(lib.count, 3);
+    CHECK_INT(library_find_work(&lib, 11), 1);      /* sorted by title: Mixed, One, Two */
+    CHECK(lib.count == 3 && lib.items[1].has_mark);
+
+    /* only a folder inside books/, by its name: nothing that leads elsewhere */
+    memset(long_name, 'x', sizeof(long_name) - 1);
+    long_name[sizeof(long_name) - 1] = '\0';
+    CHECK(!library_delete_story(books, ""));
+    CHECK(!library_delete_story(books, "."));
+    CHECK(!library_delete_story(books, ".."));
+    CHECK(!library_delete_story(books, "../books/Story_Two"));
+    CHECK(!library_delete_story(books, "Story_Two/"));
+    CHECK(!library_delete_story(books, "Story_Two\\"));
+    CHECK(!library_delete_story(books, "ms0:Story_Two"));
+    CHECK(!library_delete_story(books, long_name));
+    CHECK(!library_delete_story(books, "No_Such_Story"));
+    CHECK(!library_delete_story("", "Story_Two"));
+    CHECK(is_there(top, "outside.txt"));
+    CHECK(is_there(two, "meta.txt"));
+    CHECK(is_there(two, "ch01.txt"));
+    CHECK(is_there(one, "save.dat"));
+
+    /* a story goes with everything in its folder, bookmark included */
+    CHECK(library_delete_story(books, "Story_One"));
+    CHECK(!is_there(books, "Story_One"));
+    CHECK(is_there(two, "meta.txt"));
+    CHECK(is_there(two, "ch01.txt"));
+    CHECK(is_there(top, "outside.txt"));
+    library_remove(&lib, 1);
+    CHECK_INT(lib.count, 2);
+    CHECK(lib.count == 2 && strcmp(lib.items[0].dir, "Mixed") == 0 && strcmp(lib.items[1].dir, "Story_Two") == 0);
+    CHECK_INT(library_find_work(&lib, 11), -1);
+    CHECK_INT(library_find_work(&lib, 22), 1);
+    library_remove(&lib, 7);                        /* no such row: nothing happens */
+    library_remove(&lib, -1);
+    CHECK_INT(lib.count, 2);
+    library_free(&lib);
+
+    /* a folder inside a story folder is not the reader's: its files stay, the
+     * story folder stays, and that is reported; the story is gone all the same */
+    CHECK(!library_delete_story(books, "Mixed"));
+    CHECK(!is_there(mixed, "ch01.txt"));
+    CHECK(is_there(sub, "kept.txt"));
+    library_scan(&lib, books);
+    CHECK_INT(lib.count, 1);
+    CHECK(lib.count == 1 && strcmp(lib.items[0].dir, "Story_Two") == 0);
+    library_free(&lib);
+
+    /* catalogs: one .txt file inside catalog/, by its name */
+    CHECK(!catalog_delete(catalogs, ""));
+    CHECK(!catalog_delete(catalogs, "notes.md"));
+    CHECK(!catalog_delete(catalogs, "../books/Story_Two/meta.txt"));
+    CHECK(!catalog_delete(catalogs, "..\\outside.txt"));
+    CHECK(!catalog_delete(catalogs, ".txt"));
+    CHECK(!catalog_delete(catalogs, "No_Such_Catalog.txt"));
+    CHECK(!catalog_delete("", "Works_in_A.txt"));
+    CHECK(catalog_delete(catalogs, "Works_in_A.txt"));
+    CHECK(!is_there(catalogs, "Works_in_A.txt"));
+    CHECK(is_there(catalogs, "notes.md"));
+    CHECK(is_there(two, "meta.txt"));
+    CHECK(is_there(top, "outside.txt"));
+    catalog_list_scan(&list, catalogs);
+    CHECK_INT(list.count, 1);
+    CHECK(list.count == 1 && strcmp(list.items[0].file, "Works_in_B.txt") == 0);
+    catalog_list_free(&list);
+
+    /* leave the build folder as it was */
+    CHECK(library_delete_story(books, "Story_Two"));
+    drop(sub, "kept.txt");
+    drop(mixed, "pictures");
+    drop(books, "Mixed");
+    drop(catalogs, "Works_in_B.txt");
+    drop(catalogs, "notes.md");
+    drop(top, "outside.txt");
+    drop(top, "books");
+    drop(top, "catalog");
+    drop(tmp_dir, "remove_test");
+    CHECK(!is_there(tmp_dir, "remove_test"));
+}
+
 int main(int argc, char **argv)
 {
     snprintf(tmp_dir, sizeof(tmp_dir), "%s/", argc > 1 ? argv[1] : ".");
@@ -1106,6 +1279,7 @@ int main(int argc, char **argv)
     test_catalog();
     test_requests();
     test_settings();
+    test_remove();
 
     remove(tmp_path);
     printf("%d checks, %d failed\n", checks, failures);

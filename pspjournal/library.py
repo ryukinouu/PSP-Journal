@@ -1,21 +1,28 @@
-"""The local story library and getting stories onto a PSP.
+"""The library on the PSP, and what the downloader does with it.
 
-A "library" is just a folder of story folders (``output/`` by default).  The
-PSP reader looks for the same folders in ``ms0:/PSP/GAME/PSPJournal/books/``,
-so sending a story to the PSP is a copy - with two rules:
+The library lives on the PSP's memory stick and nowhere else: a folder of
+story folders, ``ms0:/PSP/GAME/PSPJournal/books/``.  The downloader writes a
+story straight into it, lists what is there, and removes what its owner is
+done with; the reader on the PSP can remove a story too.
+
+Stories on the computer are only ever on their way to the PSP: the ones
+downloaded before the library moved there, or one that could not be written
+because the PSP was unplugged half-way.  Moving one over is a copy and then a
+delete - with these rules:
 
 * ``save.dat`` (the reading position) belongs to the PSP and is never
-  overwritten or deleted from the PC side;
+  overwritten by a copy;
 * chapter files that no longer exist in the source are removed, so a
-  re-downloaded story does not leave stale chapters behind.
+  re-downloaded story does not leave stale chapters behind;
+* a story never lands on top of a different one that happens to have the
+  same folder name, and a copy on the PSP that is newer stays as it is.
 
 Next to ``books/`` the reader keeps two more things (docs/FORMAT.md):
 
-* ``catalog/`` - the catalogs to browse, copied there from the library's own
-  ``catalog/`` folder;
+* ``catalog/`` - the catalogs to browse;
 * ``requests.txt`` - the works its owner asked for while browsing.  The
   reader writes it; this side reads it, and takes a work off the list once
-  the story has been sent.
+  the story is on the PSP.
 """
 
 from __future__ import annotations
@@ -24,18 +31,19 @@ import os
 import shutil
 import string
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
 from .bundle import read_meta
-from .catalog import CATALOG_FOLDER
+from .catalog import CATALOG_FOLDER, CatalogInfo, list_catalogs
 
-__all__ = ["Story", "list_stories", "find_memory_sticks", "resolve_books_dir",
-           "send_to_psp", "delete_story", "find_eboot", "install_reader",
+__all__ = ["Story", "list_stories", "Shelf", "survey", "find_memory_sticks", "resolve_books_dir",
+           "psp_connected", "reader_installed", "free_space", "find_work",
+           "send_to_psp", "move_to_psp", "delete_story", "find_eboot", "install_reader",
            "download_reader", "downloaded_reader", "ReaderDownloadError",
            "Request", "read_requests", "write_requests", "remove_request",
-           "send_catalog", "send_catalogs", "delete_catalog",
+           "send_catalog", "send_catalogs", "move_catalog", "delete_catalog",
            "APP_FOLDER", "OLD_APP_FOLDER", "READER_URL", "REQUESTS_FILE"]
 
 APP_FOLDER = "PSPJournal"
@@ -91,18 +99,36 @@ def load_story(path: Path) -> Optional[Story]:
 
 
 def list_stories(root: Path) -> list[Story]:
-    """All stories under ``root``, newest first."""
+    """All stories under ``root``, newest first.
+
+    ``root`` may be on a memory stick that is pulled out at any moment: what
+    cannot be read is left out, and no folder at all is an empty list.
+    """
     root = Path(root)
-    if not root.is_dir():
+    found: list[tuple[float, Story]] = []
+    try:
+        children = list(root.iterdir()) if root.is_dir() else []
+    except OSError:
         return []
-    stories = []
-    for child in root.iterdir():
-        if child.is_dir():
-            story = load_story(child)
+    for child in children:
+        try:
+            story = load_story(child) if child.is_dir() else None
             if story is not None:
-                stories.append(story)
-    stories.sort(key=lambda s: (s.path / "meta.txt").stat().st_mtime, reverse=True)
-    return stories
+                found.append(((child / "meta.txt").stat().st_mtime, story))
+        except OSError:
+            pass
+    found.sort(key=lambda item: item[0], reverse=True)
+    return [story for _, story in found]
+
+
+def find_work(books_dir: Path, work_id: str) -> Optional[Path]:
+    """The story folder under ``books_dir`` that holds AO3 work ``work_id``."""
+    if not work_id:
+        return None
+    for story in list_stories(books_dir):
+        if story.work_id == str(work_id):
+            return story.path
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -176,9 +202,131 @@ def resolve_books_dir(selected: Path) -> Path:
     return _app_dir(selected / "PSP" / "GAME") / "books"
 
 
+def psp_connected(books_dir: Optional[Path]) -> bool:
+    """Is the memory stick (or the folder standing in for one) there right now?
+
+    ``books_dir`` is what :func:`resolve_books_dir` gave: the stick is there
+    when its ``PSP/GAME`` folder is.
+    """
+    if books_dir is None:
+        return False
+    try:
+        return Path(books_dir).parents[1].is_dir()
+    except (OSError, IndexError):
+        return False
+
+
+def reader_installed(books_dir: Path) -> bool:
+    """Is the reader app in the folder that holds ``books_dir``?"""
+    try:
+        return (Path(books_dir).parent / "EBOOT.PBP").is_file()
+    except OSError:
+        return False
+
+
+def free_space(books_dir: Path) -> Optional[int]:
+    """Bytes free on the memory stick, or None if that cannot be told."""
+    try:
+        return shutil.disk_usage(Path(books_dir).parents[1]).free
+    except (OSError, IndexError):
+        return None
+
+
+# ---------------------------------------------------------------------------
+# what there is to list
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Shelf:
+    """The library, which is on the PSP - and what an earlier version of this
+    program, or an unplugged cable, left on the computer."""
+    connected: bool = False
+    stories: list[Story] = field(default_factory=list)
+    catalogs: list[CatalogInfo] = field(default_factory=list)
+    free: Optional[int] = None                      # bytes left on the memory stick
+    reader: bool = True                             # the reader app is on it
+    waiting_stories: list[Story] = field(default_factory=list)
+    waiting_catalogs: list[CatalogInfo] = field(default_factory=list)
+
+
+def _catalogs(folder: Path) -> list[CatalogInfo]:
+    try:
+        return list_catalogs(folder)
+    except OSError:
+        return []                                   # the PSP was pulled out while it was read
+
+
+def _key(path: Path) -> str:
+    return os.path.normcase(os.path.abspath(path))
+
+
+def survey(books: Optional[Path], folders: list[Path]) -> Shelf:
+    """Read what is on the PSP (``books`` is its books folder) and in the
+    folders on the computer where stories used to be kept.
+
+    This reads a file per story, from a memory stick: call it on a worker
+    thread.  A stick that is pulled out meanwhile is an empty shelf.
+    """
+    shelf = Shelf(connected=psp_connected(books))
+    here: set[str] = set()
+    if books is not None and shelf.connected:
+        books = Path(books)
+        shelf.stories = list_stories(books)
+        shelf.catalogs = _catalogs(books.parent)
+        shelf.free = free_space(books)
+        shelf.reader = reader_installed(books)
+        # (somebody may have made the PSP's own folder their library folder)
+        here = {_key(books), _key(books.parent)}
+    seen: set[str] = set()
+    for folder in folders:
+        if _key(folder) in here or _key(folder) in seen:
+            continue
+        seen.add(_key(folder))
+        shelf.waiting_stories += list_stories(folder)
+        shelf.waiting_catalogs += _catalogs(folder)
+    return shelf
+
+
 # ---------------------------------------------------------------------------
 # copying
 # ---------------------------------------------------------------------------
+
+def _same_place(a: Path, b: Path) -> bool:
+    try:
+        return a.resolve() == b.resolve()
+    except OSError:
+        return False
+
+
+def _destination(story_dir: Path, books_dir: Path) -> Path:
+    """Where on the PSP a story from the computer goes.
+
+    Into the folder that already holds the same work, whatever that folder is
+    called.  Otherwise into a folder of its own name - unless a different
+    story has that name there, which is never written over.
+    """
+    books_dir = Path(books_dir)
+    meta = read_meta(story_dir)
+    work_id, title = meta.get("work_id", ""), meta.get("title", "")
+    existing = find_work(books_dir, work_id)
+    if existing is not None:
+        return existing
+
+    def free(dest: Path) -> bool:
+        if not dest.exists() or not (dest / "meta.txt").is_file():
+            return True                 # nothing there, or what an interrupted copy left
+        there = read_meta(dest)
+        return not work_id and not there.get("work_id") and there.get("title", "") == title
+
+    names = [story_dir.name] + ([f"{story_dir.name}_{work_id}"] if work_id else [])
+    for name in names:
+        if free(books_dir / name):
+            return books_dir / name
+    n = 2
+    while not free(books_dir / f"{story_dir.name}_{n}"):
+        n += 1
+    return books_dir / f"{story_dir.name}_{n}"
+
 
 def send_to_psp(story_dir: Path, books_dir: Path,
                 progress: Optional[Callable[[int, int], None]] = None) -> Path:
@@ -188,7 +336,9 @@ def send_to_psp(story_dir: Path, books_dir: Path,
     request is done with and comes off the list.
     """
     story_dir = Path(story_dir)
-    dest = Path(books_dir) / story_dir.name
+    dest = _destination(story_dir, books_dir)
+    if _same_place(dest, story_dir):
+        return dest                     # it is there already: the library folder is the PSP
     dest.mkdir(parents=True, exist_ok=True)
 
     files = sorted(p for p in story_dir.iterdir() if p.is_file() and p.name != SAVE_FILE)
@@ -211,8 +361,33 @@ def send_to_psp(story_dir: Path, books_dir: Path,
     return dest
 
 
+def _later(a: str, b: str) -> bool:
+    """Is the day ``a`` (as written in a file: 2026-12-08) after the day ``b``?"""
+    return bool(a and b) and a > b
+
+
+def move_to_psp(story_dir: Path, books_dir: Path,
+                progress: Optional[Callable[[int, int], None]] = None) -> Path:
+    """Put a story that is still on the computer on the PSP, and remove it here.
+
+    If the PSP already has the same work and downloaded it on a later day,
+    the PSP's copy is the one to keep: nothing is copied over it.  The copy
+    on the computer goes either way, once the story is safely on the PSP.
+    """
+    story_dir = Path(story_dir)
+    dest = _destination(story_dir, books_dir)
+    if _same_place(dest, story_dir):
+        return dest
+    newer_there = (dest / "meta.txt").is_file() and _later(
+        read_meta(dest).get("downloaded", ""), read_meta(story_dir).get("downloaded", ""))
+    if not newer_there:
+        dest = send_to_psp(story_dir, books_dir, progress)
+    delete_story(story_dir)
+    return dest
+
+
 def delete_story(story_dir: Path) -> None:
-    """Remove a story folder (only ever a folder that holds a meta.txt)."""
+    """Remove a story folder, bookmark and all (only ever a folder that holds a meta.txt)."""
     story_dir = Path(story_dir)
     if (story_dir / "meta.txt").is_file():
         shutil.rmtree(story_dir)
@@ -253,9 +428,40 @@ def send_catalogs(library_dir: Path, books_dir: Path) -> int:
     return len(files)
 
 
+def _catalog_day(path: Path) -> str:
+    """The ``updated:`` day in a catalog file's first lines, or ""."""
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+            for _ in range(12):
+                key, sep, value = fh.readline().partition(":")
+                if sep and key.strip() == "updated":
+                    return value.strip()
+    except OSError:
+        pass
+    return ""
+
+
+def move_catalog(path: Path, books_dir: Path) -> Path:
+    """Put a catalog that is still on the computer on the PSP, and remove it here.
+
+    A catalog of the same name that the PSP has from a later day is kept.
+    """
+    path = Path(path)
+    dest = Path(books_dir).parent / CATALOG_FOLDER / path.name
+    if _same_place(dest, path):
+        return dest
+    if not (dest.is_file() and _later(_catalog_day(dest), _catalog_day(path))):
+        dest = send_catalog(path, books_dir)
+    delete_catalog(path)
+    return dest
+
+
 def delete_catalog(path: Path, books_dir: Optional[Path] = None) -> None:
-    """Remove a catalog file from the library and, if a PSP is connected,
-    its copy there (the reader has no way to remove one itself)."""
+    """Remove a catalog file: one on the PSP, or one still on the computer.
+
+    With ``books_dir``, a file of the same name next to that books folder
+    goes as well.
+    """
     path = Path(path)
     if path.suffix.lower() != ".txt" or path.parent.name != CATALOG_FOLDER:
         return                          # only ever a file in a catalog folder
@@ -264,7 +470,7 @@ def delete_catalog(path: Path, books_dir: Optional[Path] = None) -> None:
         try:
             (Path(books_dir).parent / CATALOG_FOLDER / path.name).unlink(missing_ok=True)
         except OSError:
-            pass                        # the PSP is not plugged in: its copy stays until it is replaced
+            pass                        # the PSP is not plugged in: its copy stays
 
 
 @dataclass

@@ -24,9 +24,9 @@ CFLAGS  ?= -O2 -g
 SDL_CFLAGS := $(shell $(PKG_CONFIG) --cflags sdl2 SDL2_ttf)
 SDL_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2 SDL2_ttf)
 
-# Sources the unit tests need: the layout engine, the catalog reader and the
-# save files have no SDL dependency.
-CORE := src/layout.c src/markup.c src/stream.c src/catalog.c src/save.c src/util.c
+# Sources the unit tests need: the layout engine, the library, the catalog
+# reader and the save files have no SDL dependency.
+CORE := src/layout.c src/markup.c src/stream.c src/library.c src/catalog.c src/save.c src/util.c
 
 .PHONY: all test shots clean
 all: $(BUILD)/pspjournal
@@ -49,8 +49,9 @@ test: $(BUILD)/test_layout
 # End-to-end test: plays tests/autotest.txt against the sample story and the
 # sample catalogs with no window (SDL's dummy video driver), then compares
 # what was on screen at each stop with tests/autotest.expected, and the
-# stories it asked for with tests/requests.expected.  The screenshots are
-# left in build/shots/shots/.
+# stories it asked for with tests/requests.expected.  The run ends by removing
+# a catalog and the story, so those must be gone from the folder and nothing
+# else.  The screenshots are left in build/shots/shots/.
 shots: $(BUILD)/pspjournal
 	rm -rf build/shots
 	mkdir -p build/shots/books build/shots/catalog
@@ -61,6 +62,9 @@ shots: $(BUILD)/pspjournal
 	test -f build/shots/shots/done.txt
 	diff -u --strip-trailing-cr tests/autotest.expected build/shots/shots/states.txt
 	diff -u --strip-trailing-cr tests/requests.expected build/shots/shots/requests.txt
+	test ! -e build/shots/books/Sample_Story
+	test -d build/shots/books
+	test "$$(ls build/shots/catalog)" = Bookmarks_by_harrow_reader.txt
 
 $(BUILD):
 	mkdir -p $@

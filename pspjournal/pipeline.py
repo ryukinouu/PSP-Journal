@@ -2,6 +2,9 @@
 
     work link / saved file     ->  HTML  ->  Work     ->  story folder
     listing link / saved page  ->  HTML  ->  Catalog  ->  catalog file
+
+Both are written where they are read: on the PSP's memory stick.  Nothing is
+kept on the computer, unless the memory stick cannot be written to.
 """
 
 from __future__ import annotations
@@ -61,20 +64,38 @@ def parse_inputs(text: str) -> list[Job]:
 def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[Fetcher] = None,
             allow_adult: bool = False, on_status: Optional[StatusCallback] = None,
             on_progress: Optional[Callable[[int, int], None]] = None,
-            pages: int = DEFAULT_PAGES) -> Union[BundleResult, CatalogResult]:
+            pages: int = DEFAULT_PAGES, catalog_root: Optional[Path] = None,
+            fallback_root: Optional[Path] = None,
+            still_there: Optional[Callable[[], bool]] = None) -> Union[BundleResult, CatalogResult]:
     """Download (or read) one work and write its story folder - or, for a
     listing, read up to ``pages`` pages of it and write a catalog.
+
+    A story folder goes into ``out_root``: the PSP's books folder.  A catalog
+    goes into ``catalog/`` under ``catalog_root`` (under ``out_root`` if that
+    is not given): on the PSP, the folder that holds the books folder.
+
+    If that cannot be written (the PSP was unplugged, the memory stick is
+    full) and there is a ``fallback_root``, a folder on the computer, the
+    result is written there instead, so that what was fetched from AO3 is not
+    lost; its ``kept_back`` then says why.  ``still_there`` is asked just
+    before writing whether the PSP is where it was: a memory stick's drive
+    letter may by then belong to something else, or to nothing.
 
     Raises :class:`pspjournal.ao3.AO3Error` with a message fit to show the user.
     """
     say = on_status or (lambda msg: None)
     if job.error:
         raise AO3Error(job.error)
+    catalog_root = out_root if catalog_root is None else catalog_root
+
+    def save_catalog(catalog: Catalog) -> CatalogResult:
+        return _kept(lambda root: _save_catalog(catalog, root, options, say), catalog_root,
+                     fallback_root, still_there)
 
     if job.listing is not None:
         fetcher = fetcher or Fetcher(on_status=say)
         catalog = build_catalog(job.listing, fetcher, pages, on_status=say, on_progress=on_progress)
-        return _save_catalog(catalog, out_root, options, say)
+        return save_catalog(catalog)
 
     if job.file is not None:
         say(f"Reading {job.file.name}...")
@@ -91,7 +112,7 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
                 page = parse_listing(soup)
                 catalog = Catalog(page.title, "", page.blurbs, total=page.total, pages=1,
                                   skipped=page.skipped, complete=not page.next_url)
-                return _save_catalog(catalog, out_root, options, say)
+                return save_catalog(catalog)
     else:
         assert job.work_id is not None
         fetcher = fetcher or Fetcher(on_status=say)
@@ -99,8 +120,30 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
 
     say("Converting for the PSP...")
     work = parse_work(html, url)
-    result = write_bundle(work, out_root, options, progress=on_progress)
+    result = _kept(lambda root: write_bundle(work, root, options, progress=on_progress),
+                   out_root, fallback_root, still_there)
     say(f"Saved “{result.title}” ({result.chapters} chapters, {result.words:,} words).")
+    return result
+
+
+def _kept(write: Callable[[Path], Union[BundleResult, CatalogResult]], root: Path,
+          fallback_root: Optional[Path],
+          still_there: Optional[Callable[[], bool]]) -> Union[BundleResult, CatalogResult]:
+    """Write to ``root``; if that fails and there is somewhere else, write there."""
+    try:
+        if still_there is not None and not still_there():
+            raise OSError("the PSP is no longer connected")
+        return write(root)
+    except OSError as exc:
+        if fallback_root is None:
+            raise AO3Error(f"Could not write to {root}: {exc.strerror or exc}") from exc
+        why = exc.strerror or str(exc)
+    try:
+        result = write(fallback_root)
+    except OSError as exc:
+        raise AO3Error(f"Could not write to {root} ({why}), nor to {fallback_root}: "
+                       f"{exc.strerror or exc}") from exc
+    result.kept_back = why
     return result
 
 

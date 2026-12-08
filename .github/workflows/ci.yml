@@ -27,8 +27,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Build PSP-Journal.exe
         run: pyinstaller --noconfirm psp_journal.spec
-      # the packaged program has to open its window, convert a story and
-      # make a catalog unaided
+      # the packaged program has to open its window, convert a story, make
+      # a catalog and write both to a memory stick (a folder here) unaided
       - name: Try the packaged program
         shell: bash
         run: |
@@ -38,6 +38,10 @@ jobs:
           test -f converted/The_Lighthouse_Letters/ch01.txt
           dist/PSP-Journal.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
           test -f converted/catalog/Works_in_Lighthouses.txt
+          mkdir -p stick/PSP/GAME
+          dist/PSP-Journal.exe tests/fixtures/site_oneshot.html tests/fixtures/listing_tag.html --send-to stick 2>&1 | tee -a try.log
+          test -f stick/PSP/GAME/PSPJournal/books/Tea_at_Four/ch01.txt
+          test -f stick/PSP/GAME/PSPJournal/catalog/Works_in_Lighthouses.txt
       - name: Why the packaged program failed
         if: failure()
         shell: bash

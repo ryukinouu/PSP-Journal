@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -57,6 +58,9 @@ class BundleResult:
     words: int
     updated_existing: bool = False
     warnings: list[str] = field(default_factory=list)
+    # why it is in the folder on the computer and not on the PSP ("" when it
+    # is where it was meant to go): see pipeline.run_job
+    kept_back: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -207,6 +211,20 @@ def write_bundle(work: Work, out_root: Path, options: Optional[BundleOptions] = 
     out_root = Path(out_root)
     out_root.mkdir(parents=True, exist_ok=True)
     folder, existed = _choose_folder(out_root, work, title)
+    try:
+        return _fill(folder, existed, work, writer, title, author, progress)
+    except OSError:
+        # The memory stick was pulled out, or is full.  Half of a new story
+        # is no story: the reader would list its chapters as one.  (A story
+        # that was there before keeps its old meta.txt and stays readable.)
+        if not existed:
+            shutil.rmtree(folder, ignore_errors=True)
+        raise
+
+
+def _fill(folder: Path, existed: bool, work: Work, writer: _Writer, title: str, author: str,
+          progress: Optional[ProgressCallback]) -> BundleResult:
+    """Write the story's files into ``folder``; meta.txt, which makes it a story, last."""
     folder.mkdir(parents=True, exist_ok=True)
 
     total = len(work.chapters)

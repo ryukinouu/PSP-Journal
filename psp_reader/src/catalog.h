@@ -37,6 +37,8 @@ typedef struct {
 /* `dir` ends with a slash.  The result is sorted by name. */
 void catalog_list_scan(CatalogList *list, const char *dir);
 void catalog_list_free(CatalogList *list);
+/* Delete a catalog file from the Memory Stick; `file` is a name inside `dir`. */
+bool catalog_delete(const char *dir, const char *file);
 
 /* One work of an open catalog (kept small: there may be a couple of thousand). */
 typedef struct {

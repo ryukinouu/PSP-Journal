@@ -6,7 +6,8 @@ Run with no arguments to open the desktop app:
     python psp_journal.py
 
 or give it links (or files saved with AO3's Download > HTML button) to work
-from the command line:
+from the command line.  Stories are written straight onto the PSP: the one
+that is connected, or the memory stick named with --send-to:
 
     python psp_journal.py https://archiveofourown.org/works/61971136
     python psp_journal.py saved_story.html --send-to E:\\
@@ -14,8 +15,11 @@ from the command line:
 A link to a page that lists works makes a catalog for the reader's Browse
 screen, and --requests fetches the stories that were asked for there:
 
-    python psp_journal.py "https://archiveofourown.org/tags/Fluff/works" --pages 2 --send-to E:\\
-    python psp_journal.py --requests --send-to E:\\
+    python psp_journal.py "https://archiveofourown.org/tags/Fluff/works" --pages 2
+    python psp_journal.py --requests
+
+With -o the story folders are written to a folder on the computer instead
+(and, with --send-to as well, copied to the PSP from there).
 
 The same program is also packaged as a single executable that needs no Python
 (PSP-Journal.exe; see psp_journal.spec).
@@ -28,16 +32,15 @@ import sys
 from pathlib import Path
 
 from pspjournal.console import borrow_console
-from pspjournal.paths import default_library
 
 
 def _cli(args: argparse.Namespace) -> int:
     from pspjournal.ao3 import AO3Error, WorkNotFoundError
-    from pspjournal.bundle import BundleOptions
+    from pspjournal.bundle import BundleOptions, read_meta
     from pspjournal.catalog import MAX_PAGES, CatalogResult
     from pspjournal.fetch import DEFAULT_USER_AGENT, Fetcher
-    from pspjournal.library import (read_requests, remove_request, resolve_books_dir, send_catalog,
-                                send_to_psp)
+    from pspjournal.library import (find_memory_sticks, read_requests, remove_request,
+                                    resolve_books_dir, send_catalog, send_to_psp)
     from pspjournal.pipeline import Job, parse_inputs, run_job
 
     for stream in (sys.stdout, sys.stderr):
@@ -54,7 +57,19 @@ def _cli(args: argparse.Namespace) -> int:
         else:
             jobs += parse_inputs(item)
 
+    # Where to write.  The library is on the PSP: with nothing said, the PSP
+    # that is connected.  -o names a folder on the computer instead.
+    out_root = Path(args.output) if args.output else None
     books = resolve_books_dir(Path(args.send_to)) if args.send_to else None
+    if books is None and (out_root is None or args.requests):
+        sticks = find_memory_sticks()
+        if not sticks:
+            print("No PSP found. Connect it with its USB cable and choose USB Connection in its "
+                  "Settings menu, or name its memory stick with --send-to."
+                  + ("" if args.requests else " (With -o DIR the stories go to a folder instead.)"))
+            return 2
+        books = resolve_books_dir(sticks[0])
+        print(f"The PSP is at {sticks[0]}")
     requested: set[str] = set()
     if args.requests:
         # the stories asked for in the reader's Browse screen
@@ -74,15 +89,19 @@ def _cli(args: argparse.Namespace) -> int:
 
     fetcher = Fetcher(user_agent=args.user_agent or DEFAULT_USER_AGENT, on_status=status)
     options = BundleOptions(include_notes=not args.no_notes, ascii_punctuation=args.ascii)
-    out_root = Path(args.output)
     pages = max(1, min(args.pages, MAX_PAGES))
 
     failures = 0
     for job in jobs:
         print(f"[{job.label}]")
         try:
-            result = run_job(job, out_root, options, fetcher=fetcher,
-                             allow_adult=args.adult, on_status=status, pages=pages)
+            if out_root is not None:
+                result = run_job(job, out_root, options, fetcher=fetcher,
+                                 allow_adult=args.adult, on_status=status, pages=pages)
+            else:
+                # straight onto the PSP: stories into books/, a catalog next to it
+                result = run_job(job, books, options, fetcher=fetcher, allow_adult=args.adult,
+                                 on_status=status, pages=pages, catalog_root=books.parent)
         except AO3Error as exc:
             failures += 1
             print(f"  FAILED: {exc}")
@@ -97,12 +116,20 @@ def _cli(args: argparse.Namespace) -> int:
         print(f"  -> {result.path}")
         for warning in result.warnings:
             print(f"  note: {warning}")
-        if books is not None:
-            if isinstance(result, CatalogResult):
-                dest = send_catalog(result.path, books)
-            else:
-                dest = send_to_psp(result.path, books)      # (a story that was asked for is no longer)
-            print(f"  copied to {dest}")
+        try:
+            if out_root is None:
+                if not isinstance(result, CatalogResult):
+                    # a story that was asked for on the PSP no longer is
+                    remove_request(books, read_meta(result.path).get("work_id", ""))
+            elif books is not None:
+                if isinstance(result, CatalogResult):
+                    dest = send_catalog(result.path, books)
+                else:
+                    dest = send_to_psp(result.path, books)  # (this takes it off the requests too)
+                print(f"  copied to {dest}")
+        except OSError as exc:
+            failures += 1
+            print(f"  FAILED: could not write to the PSP: {exc.strerror or exc}")
     return 1 if failures else 0
 
 
@@ -115,8 +142,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="AO3 work links / ids, links to pages that list works (a tag, a search, "
                              "bookmarks: these make a catalog to browse on the PSP), or .html files "
                              "saved from AO3")
-    parser.add_argument("-o", "--output", default=str(default_library()),
-                        help="library folder to write stories into (default: %(default)s)")
+    parser.add_argument("-o", "--output", metavar="DIR",
+                        help="write the story folders to this folder on the computer, not to the PSP")
     parser.add_argument("--adult", action="store_true",
                         help="confirm you are willing to view works AO3 marks as adult content")
     parser.add_argument("--ascii", action="store_true",
@@ -124,14 +151,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-notes", action="store_true",
                         help="leave out author's notes and chapter summaries")
     parser.add_argument("--send-to", metavar="DIR",
-                        help="also copy each story or catalog to this memory stick (or PPSSPP "
-                             "memstick folder)")
+                        help="the PSP's memory stick (or PPSSPP's memstick folder) to write to; "
+                             "without it, the PSP that is connected is used")
     parser.add_argument("--pages", type=int, default=5, metavar="N",
                         help="how many pages of a listing a catalog takes, twenty works to a page "
                              "and one request each (default: %(default)s, at most 25)")
     parser.add_argument("--requests", action="store_true",
-                        help="with --send-to: download the stories that were asked for in the "
-                             "reader's Browse screen, and send them over")
+                        help="download the stories that were asked for in the reader's Browse "
+                             "screen, onto the PSP")
     parser.add_argument("--user-agent", help="override the User-Agent sent to AO3")
     # opens the app and closes it again: the check CI makes on the packaged program
     parser.add_argument("--self-test", action="store_true", help=argparse.SUPPRESS)
@@ -147,11 +174,9 @@ def main(argv: list[str] | None = None) -> int:
             import traceback
             traceback.print_exc()
             return 1
-    if args.requests and not args.send_to:
-        parser.error("--requests needs --send-to: the memory stick that holds the requests")
     if not args.links and not args.requests:
         from pspjournal.gui import run
-        return run(Path(args.output))
+        return run(Path(args.output) if args.output else None)
     return _cli(args)
 
 

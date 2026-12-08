@@ -206,6 +206,15 @@ def main() -> int:
             print("--- the requests file as expected")
         else:
             ok = False
+        # the tour ends by removing a catalog and the story: they must be gone
+        # from the memory stick, and nothing else
+        left = sorted(p.name for p in (app_dir / "books").iterdir()) + \
+            sorted(p.name for p in (app_dir / CATALOG_FOLDER).iterdir())
+        if left == ["Bookmarks_by_harrow_reader.txt"]:
+            print("--- the removed story and catalog are gone from the memory stick")
+        else:
+            print(f"--- after removing the story and a catalog, the memory stick holds: {left}")
+            ok = False
         if not args.keep_open:
             remove_test_folder(app_dir)
     return 0 if ok else 1

@@ -1,25 +1,30 @@
 """The desktop application: paste AO3 links, get stories onto the PSP.
 
+The library is on the PSP and nowhere else: stories are downloaded straight
+onto its memory stick, and this window lists and removes what is there.
+
 Layout
-    top    the app's tile and name, and whether a PSP is there to send to
+    top    the app's tile and name, and whether the PSP is connected
     left   "Add stories"  - paste links / import saved HTML, options
            "Activity"     - progress and the log
-    right  "Library"      - downloaded stories and catalogs
-           "Your PSP"     - sending them to a memory stick, and fetching the
-                            stories that were asked for on the PSP
+    right  "Your PSP"     - which memory stick, installing the reader app,
+                            and fetching the stories asked for on the PSP
+           "On your PSP"  - the stories and catalogs on it; below them,
+                            whatever is still on the computer from the days
+                            when the library was kept there, to move over
 
 The window wears Raven Suite's look (the hub's src/theme.css): ink surfaces,
 and for the main actions the colour this app has in the hub.
 
 All network and disk work happens on a worker thread; the UI thread only
-drains a queue of events, so the window never freezes while AO3 makes us wait.
+drains a queue of events, so the window never freezes while AO3 makes us wait
+or a memory stick is slow - or pulled out.
 """
 
 from __future__ import annotations
 
 import json
 import math
-import os
 import queue
 import sys
 import threading
@@ -34,14 +39,15 @@ import customtkinter as ctk
 
 from . import __version__
 from .ao3 import AO3Error, AdultContentError, WorkNotFoundError
-from .bundle import BundleOptions
-from .catalog import DEFAULT_PAGES, WORKS_PER_PAGE, CatalogInfo, CatalogResult, list_catalogs
+from .bundle import BundleOptions, read_meta
+from .catalog import DEFAULT_PAGES, WORKS_PER_PAGE, CatalogInfo, CatalogResult
 from .fetch import CancelledError, Fetcher
-from .library import (ReaderDownloadError, Request, Story, delete_catalog, delete_story,
+from .library import (ReaderDownloadError, Request, Shelf, Story, delete_catalog, delete_story,
                       download_reader, downloaded_reader, find_eboot, find_memory_sticks,
-                      install_reader, list_stories, read_requests, remove_request,
-                      resolve_books_dir, send_catalog, send_to_psp)
-from .paths import CHECKOUT, FROZEN, ICON, default_library, downloads_root, settings_dir
+                      install_reader, move_catalog, move_to_psp, psp_connected, read_requests,
+                      remove_request, resolve_books_dir, survey)
+from .paths import (CHECKOUT, FROZEN, ICON, computer_libraries, default_library, downloads_root,
+                    settings_dir)
 from .pipeline import Job, parse_inputs, run_job
 
 APP_NAME = "PSP-Journal"
@@ -102,19 +108,33 @@ class Look:
         self._strong = pick("Segoe UI Variable Text Semibold", "Segoe UI Semibold")
         self._display = pick("Segoe UI Variable Display Semib", "Segoe UI Semibold")
         self.display_family = self._display or self._text
+        self._fonts: dict[tuple[str, int], ctk.CTkFont] = {}
+
+    def _font(self, kind: str, size: int, family: Optional[str], bold_without: bool) -> ctk.CTkFont:
+        """One font object for each face and size, shared by everything that uses it.
+
+        A font is a Tk object.  If every label had its own, the ones of rows
+        that are thrown away would be cleaned up whenever Python collects its
+        garbage - which may be on a worker thread, and Tk is only to be
+        called from the thread of the window.
+        """
+        font = self._fonts.get((kind, size))
+        if font is None:
+            if family:
+                font = ctk.CTkFont(family=family, size=size)
+            else:
+                font = ctk.CTkFont(size=size, weight="bold" if bold_without else "normal")
+            self._fonts[(kind, size)] = font
+        return font
 
     def text(self, size: int = 13) -> ctk.CTkFont:
-        return ctk.CTkFont(family=self._text, size=size) if self._text else ctk.CTkFont(size=size)
+        return self._font("text", size, self._text, False)
 
     def strong(self, size: int = 13) -> ctk.CTkFont:
-        if self._strong:
-            return ctk.CTkFont(family=self._strong, size=size)
-        return ctk.CTkFont(size=size, weight="bold")
+        return self._font("strong", size, self._strong, True)
 
     def display(self, size: int) -> ctk.CTkFont:
-        if self._display:
-            return ctk.CTkFont(family=self._display, size=size)
-        return ctk.CTkFont(size=size, weight="bold")
+        return self._font("display", size, self._display, True)
 
     def button(self, parent, text: str, command: Callable[[], None], kind: str = "ghost",
                small: bool = False, width: int = 0) -> ctk.CTkButton:
@@ -202,12 +222,13 @@ class Settings:
     """Small JSON-backed preferences store."""
 
     DEFAULTS = {
+        # the library folder of the days when it was kept on the computer:
+        # still looked through for stories to move to the PSP
         "output_dir": "",
         "psp_dir": "",
         "include_notes": True,
         "ascii_punctuation": False,
         "allow_adult": False,
-        "auto_send": False,
         "catalog_pages": DEFAULT_PAGES,
     }
 
@@ -241,16 +262,20 @@ class Settings:
 # widgets
 # ---------------------------------------------------------------------------
 
-class LibraryRow(ctk.CTkFrame):
-    """One story or catalog in the library list."""
+# Something to press in a row: its words, what it does, the kind of button
+# (see Look.button), its width, and whether it needs the PSP to be there.
+Action = tuple[str, Callable[[], None], str, int, bool]
 
-    def __init__(self, master, look: Look, item, title: str, lines: list[str], on_send: Callable,
-                 on_delete: Callable, can_send: bool, first: bool) -> None:
+
+class LibraryRow(ctk.CTkFrame):
+    """One story or catalog in the list: on the PSP, or still on the computer."""
+
+    def __init__(self, master, look: Look, title: str, lines: list[str], actions: list[Action],
+                 first: bool) -> None:
         super().__init__(master, fg_color="transparent", corner_radius=0)
-        self.item = item
         self.grid_columnconfigure(0, weight=1)
         if not first:                               # a hairline between rows, as in the hub's lists
-            look.rule(self).grid(row=0, column=0, columnspan=3, sticky="ew", padx=6)
+            look.rule(self).grid(row=0, column=0, columnspan=1 + len(actions), sticky="ew", padx=6)
 
         heading = ctk.CTkLabel(self, text=title, anchor="w", justify="left", text_color=TEXT,
                                font=look.strong(14), wraplength=300)
@@ -264,16 +289,38 @@ class LibraryRow(ctk.CTkFrame):
             label.grid(row=number + 1, column=0, sticky="ew", padx=(12, 8), pady=(0, 10 if last else 0))
             self._labels.append(label)
 
-        self.send_button = look.button(self, "Send to PSP", lambda: on_send(item), kind="primary",
-                                       small=True, width=96)
-        _enable(self.send_button, can_send)
-        self.send_button.grid(row=1, column=1, rowspan=len(lines) + 1, padx=(0, 4))
-        remove = look.button(self, "Remove", lambda: on_delete(item), kind="quiet", small=True, width=70)
-        remove.grid(row=1, column=2, rowspan=len(lines) + 1, padx=(0, 8))
+        self.buttons: list[tuple[ctk.CTkButton, bool]] = []
+        for column, (text, command, kind, width, needs_psp) in enumerate(actions, 1):
+            button = look.button(self, text, command, kind=kind, small=True, width=width)
+            button.grid(row=1, column=column, rowspan=len(lines) + 1,
+                        padx=(0, 8 if column == len(actions) else 4))
+            self.buttons.append((button, needs_psp))
+        self._taken = sum(action[3] for action in actions) + 54     # what the buttons need of the row
 
     def set_wrap(self, width: int) -> None:
         for label in self._labels:
-            label.configure(wraplength=max(120, width))
+            label.configure(wraplength=max(120, width - self._taken))
+
+
+class GroupRow(ctk.CTkFrame):
+    """A heading inside the list: what the rows after it are, and something to do with all of them."""
+
+    def __init__(self, master, look: Look, title: str, note: str, action: str,
+                 command: Callable[[], None], first: bool) -> None:
+        super().__init__(master, fg_color="transparent", corner_radius=0)
+        self.grid_columnconfigure(0, weight=1)
+        if not first:
+            look.rule(self).grid(row=0, column=0, columnspan=2, sticky="ew", padx=6)
+        look.section(self, title).grid(row=1, column=0, sticky="ew", padx=(12, 8), pady=(12, 0))
+        self._note = ctk.CTkLabel(self, text=note, anchor="w", justify="left", text_color=TEXT3,
+                                  font=look.text(12), wraplength=300)
+        self._note.grid(row=2, column=0, sticky="ew", padx=(12, 8), pady=(0, 8))
+        button = look.button(self, action, command, kind="primary", small=True, width=124)
+        button.grid(row=1, column=1, rowspan=2, padx=(0, 8), pady=(8, 0))
+        self.buttons = [(button, True)]
+
+    def set_wrap(self, width: int) -> None:
+        self._note.configure(wraplength=max(120, width - 178))
 
 
 def _story_lines(story: Story) -> list[str]:
@@ -298,9 +345,20 @@ def _pages_label(pages: int) -> str:
     return f"{pages * WORKS_PER_PAGE} works"
 
 
+def _size(count: int) -> str:
+    """A number of bytes as people say it: 1.4 GB, 350 MB."""
+    if count >= 1024 ** 3:
+        return f"{count / 1024 ** 3:.1f} GB"
+    return f"{max(count, 0) // 1024 ** 2:,} MB"
+
+
 # ---------------------------------------------------------------------------
 # the application
 # ---------------------------------------------------------------------------
+
+NO_PSP = "Connect your PSP first: stories are downloaded straight onto it."
+HOW_TO_CONNECT = "Connect it with its USB cable and choose USB Connection in its Settings menu"
+
 
 class App(ctk.CTk):
     def __init__(self, output_dir: Optional[Path] = None, settings: Optional[Settings] = None) -> None:
@@ -309,9 +367,13 @@ class App(ctk.CTk):
         super().__init__(fg_color=PAGE)
         self.look = Look(self)
 
-        if output_dir is not None and not self.settings["output_dir"]:
-            self.settings["output_dir"] = str(output_dir)
-        self.output_dir = Path(self.settings["output_dir"] or default_library())
+        # The library is on the PSP.  This folder on the computer only takes a
+        # story that could not be written there; it, and the folders a library
+        # was kept in before, are looked through for stories to move over.
+        # (``output_dir`` names the one folder to use: for tools and tests.)
+        self.computer_dir = Path(output_dir or self.settings["output_dir"] or default_library())
+        self._computer_dirs = ([self.computer_dir] if output_dir is not None
+                               else computer_libraries(self.settings["output_dir"]))
 
         self.title(APP_NAME)
         if sys.platform == "win32" and ICON.is_file():
@@ -325,8 +387,13 @@ class App(ctk.CTk):
         self._events: queue.Queue = queue.Queue()
         self._worker: Optional[threading.Thread] = None
         self._cancel = threading.Event()
-        self._rows: list[LibraryRow] = []
+        self._closing = threading.Event()
+        self._rows: list = []                       # LibraryRow and GroupRow, top to bottom
+        self._shelf = Shelf()
+        self._listing = 0                           # the newest request to list the library
+        self._sticks: list[Path] = []
         self._books_dir: Optional[Path] = None
+        self._connected = False
         self._requests: list[Request] = []          # what the PSP asks for (requests.txt)
         self._announced: list[str] = []             # ... and the ones the log has mentioned
 
@@ -336,16 +403,20 @@ class App(ctk.CTk):
 
         self._build_hero()
         self._build_add_panel()
-        self._build_library_panel()
+        self._build_psp_panel()
 
         self._set_target(self.settings["psp_dir"], announce=False)
-        self.refresh_library()
+        if not self._connected and self._sticks:
+            # nothing chosen yet, or the PSP has another drive letter today
+            self._set_target(str(self._sticks[0]), announce=False)
         self.bind("<Control-Return>", lambda e: self.start_download())
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(80, self._drain_events)
         self.after(120, self._ink_title_bar)
-        self.log("Ready. Paste an AO3 link and press Download.", "muted")
-        self._refresh_requests()
+        self.log("Ready. Paste an AO3 link and press Download to PSP." if self._connected else
+                 f"Ready. Stories are downloaded straight onto your PSP. {HOW_TO_CONNECT}.", "muted")
+        self._refresh_requests()            # (says in the log what the PSP is asking for)
+        threading.Thread(target=self._watch_psp, args=(list(self._sticks),), daemon=True).start()
 
     # -- construction ------------------------------------------------------
 
@@ -409,7 +480,7 @@ class App(ctk.CTk):
         hero.create_text(left + px(1), middle + px(5), anchor="nw", text=TAGLINE, fill=TEXT2,
                          font=self._hero_fonts[1])
 
-        # like an app's status in the hub: is there a PSP to send to?
+        # like an app's status in the hub: is the PSP, where the library is, there?
         self.pill = ctk.CTkFrame(hero, height=26, corner_radius=13, border_width=1, bg_color=PAGE,
                                  fg_color=PAGE, border_color=LINE2)
         self.pill_label = ctk.CTkLabel(self.pill, text="", height=20, font=self.look.strong(12),
@@ -447,7 +518,7 @@ class App(ctk.CTk):
         buttons = ctk.CTkFrame(card, fg_color="transparent")
         buttons.grid(row=2, column=0, sticky="ew", padx=16)
         buttons.grid_columnconfigure(0, weight=1)
-        self.download_button = look.button(buttons, "Download", self.start_download, kind="primary")
+        self.download_button = look.button(buttons, "Download to PSP", self.start_download, kind="primary")
         self.download_button.grid(row=0, column=0, sticky="ew")
         look.button(buttons, "Paste", self._paste, width=70).grid(row=0, column=1, padx=(8, 0))
         look.button(buttons, "Import HTML file…", self.import_files, width=140
@@ -463,11 +534,9 @@ class App(ctk.CTk):
                                       "ascii_punctuation", 1)
         self.opt_adult = self._switch(options, "Allow adult-rated works (I confirm I want to view them)",
                                       "allow_adult", 2)
-        self.opt_send = self._switch(options, "Send to the PSP automatically after downloading",
-                                     "auto_send", 3)
         # a link to a tag, a search or bookmarks makes a catalog: how much of the listing to take
         size = ctk.CTkFrame(options, fg_color="transparent")
-        size.grid(row=4, column=0, columnspan=2, sticky="ew")
+        size.grid(row=3, column=0, columnspan=2, sticky="ew")
         size.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(size, text="A catalog takes a listing's first", text_color=TEXT, anchor="w",
                      font=look.text(13), height=30).grid(row=0, column=0, sticky="ew")
@@ -519,36 +588,15 @@ class App(ctk.CTk):
         switch.var = var
         return switch
 
-    def _build_library_panel(self) -> None:
+    def _build_psp_panel(self) -> None:
+        """The right-hand side: the PSP, and the library that is on it."""
         look = self.look
         column = self._column(1)
-        column.grid_rowconfigure(1, weight=1)
+        column.grid_rowconfigure(3, weight=1)
 
-        top = ctk.CTkFrame(column, fg_color="transparent")
-        top.grid(row=0, column=0, sticky="ew", padx=(4, 4), pady=(0, 8))
-        top.grid_columnconfigure(1, weight=1)
-        look.section(top, "Library").grid(row=0, column=0, sticky="w")
-        self.folder_label = ctk.CTkLabel(top, text="", text_color=TEXT3, anchor="e",
-                                         font=look.text(12), height=24)
-        self.folder_label.grid(row=0, column=1, sticky="ew", padx=(12, 4))
-        for col, (text, cmd) in enumerate((("Open", self._open_output), ("Change…", self._change_output)), 2):
-            button = look.button(top, text, cmd, kind="quiet", small=True, width=60)
-            button.configure(height=24)
-            button.grid(row=0, column=col, padx=(2, 0))
-
-        self.story_list = ctk.CTkScrollableFrame(
-            column, fg_color=SURFACE, corner_radius=16, border_width=1, border_color=LINE,
-            scrollbar_button_color=LINE2, scrollbar_button_hover_color=_over(LINE2, "#ffffff", 0.12))
-        self.story_list.grid(row=1, column=0, sticky="nsew")
-        self.story_list.grid_columnconfigure(0, weight=1)
-        self.empty_label = ctk.CTkLabel(
-            self.story_list, text="No stories yet.\nDownloaded stories will appear here.",
-            text_color=TEXT3, font=look.text(13), justify="center")
-        self.story_list.bind("<Configure>", self._on_list_resize)
-
-        look.section(column, "Your PSP").grid(row=2, column=0, sticky="ew", padx=4, pady=(20, 8))
+        look.section(column, "Your PSP").grid(row=0, column=0, sticky="ew", padx=4, pady=(0, 8))
         psp = look.surface(column)
-        psp.grid(row=3, column=0, sticky="ew")
+        psp.grid(row=1, column=0, sticky="ew")
         psp.grid_columnconfigure(0, weight=1)
         self.target_menu = look.menu(psp, ["Not set"], self._on_target_menu, height=32,
                                      dynamic_resizing=False)
@@ -561,36 +609,59 @@ class App(ctk.CTk):
         self.target_label.grid(row=1, column=0, columnspan=2, sticky="ew", padx=16, pady=(6, 10))
         actions = ctk.CTkFrame(psp, fg_color="transparent")
         actions.grid(row=2, column=0, columnspan=2, sticky="ew", padx=16, pady=(0, 16))
-        actions.grid_columnconfigure(0, weight=1)
-        self.send_all_button = look.button(actions, "Send all to PSP", self.send_all, kind="primary")
-        self.send_all_button.grid(row=0, column=0, sticky="ew")
+        actions.grid_columnconfigure(1, weight=1)
         self.install_button = look.button(actions, "Install reader app", self.install_reader_app,
-                                          width=140)
-        self.install_button.grid(row=0, column=1, padx=(8, 0))
+                                          width=150)
+        self.install_button.grid(row=0, column=0, sticky="w")
         # only there when the PSP has asked for stories (see _refresh_requests)
         self.requests_button = look.button(actions, "", self.get_requests, kind="tint")
-        self.requests_button.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        self.requests_button.grid(row=0, column=1, sticky="ew", padx=(8, 0))
         self.requests_button.grid_remove()
         psp.bind("<Configure>", lambda e: self.target_label.configure(
             wraplength=max(200, int(e.width / self._scale()) - 36)))
-        self._refresh_targets(False)
+
+        top = ctk.CTkFrame(column, fg_color="transparent")
+        top.grid(row=2, column=0, sticky="ew", padx=4, pady=(20, 8))
+        top.grid_columnconfigure(1, weight=1)
+        look.section(top, "On your PSP").grid(row=0, column=0, sticky="w")
+        # how much is there, and how much room is left
+        self.shelf_label = ctk.CTkLabel(top, text="", text_color=TEXT3, anchor="e",
+                                        font=look.text(12), height=24)
+        self.shelf_label.grid(row=0, column=1, sticky="ew", padx=(12, 4))
+
+        self.story_list = ctk.CTkScrollableFrame(
+            column, fg_color=SURFACE, corner_radius=16, border_width=1, border_color=LINE,
+            scrollbar_button_color=LINE2, scrollbar_button_hover_color=_over(LINE2, "#ffffff", 0.12))
+        self.story_list.grid(row=3, column=0, sticky="nsew")
+        self.story_list.grid_columnconfigure(0, weight=1)
+        self.empty_label = ctk.CTkLabel(self.story_list, text="", text_color=TEXT3,
+                                        font=look.text(13), justify="center")
+        self.story_list.bind("<Configure>", self._on_list_resize)
+        self._list_targets(find_memory_sticks())
 
     def _show_psp_state(self) -> None:
-        """Say in the pill at the top whether there is a PSP (or a folder standing in for one)."""
-        if self._books_dir is None:
-            text, color, line, fill = "No PSP chosen", TEXT3, LINE2, PAGE
+        """Say in the pill at the top whether the PSP (or a folder standing in for one) is there."""
+        if self._connected:
+            text, color = "●  PSP connected", OK
+            line, fill = _over(PAGE, OK, 0.40), _over(PAGE, OK, 0.12)
+        elif self._books_dir is None:
+            text, color, line, fill = "No PSP connected", TEXT3, LINE2, PAGE
         else:
-            try:
-                there = self._books_dir.parents[1].is_dir()        # .../PSP/GAME
-            except (OSError, IndexError):
-                there = False
-            if there:
-                text, color = "●  PSP ready", OK
-                line, fill = _over(PAGE, OK, 0.40), _over(PAGE, OK, 0.12)
-            else:
-                text, color, line, fill = "PSP not connected", WARN, _over(PAGE, WARN, 0.45), PAGE
+            text, color, line, fill = "PSP not connected", WARN, _over(PAGE, WARN, 0.45), PAGE
         self.pill.configure(border_color=line, fg_color=fill)
         self.pill_label.configure(text=text, text_color=color)
+
+    def _show_target(self) -> None:
+        """Under the PSP's name: where its stories are, or what to do to get it there."""
+        if self._connected:
+            text = f"Stories are kept in  {self._books_dir}"
+            if not self._shelf.reader:
+                text += "\nThe reader app is not on it yet: press Install reader app."
+        elif self._books_dir is None:
+            text = f"{HOW_TO_CONNECT.replace('Connect it', 'Connect your PSP')} - or choose a folder."
+        else:
+            text = f"Not connected right now. {HOW_TO_CONNECT}."
+        self.target_label.configure(text=text)
 
     # -- small helpers -----------------------------------------------------
 
@@ -621,102 +692,164 @@ class App(ctk.CTk):
         current = self.links.get("1.0", "end").strip()
         self.links.insert("end", ("\n" if current else "") + text.strip() + "\n")
 
-    def _open_output(self) -> None:
-        self.output_dir.mkdir(parents=True, exist_ok=True)
-        if sys.platform == "win32":
-            os.startfile(self.output_dir)                           # noqa: S606
-        else:
-            import subprocess
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(self.output_dir)])
+    def _no_psp(self) -> bool:
+        """True, after saying so, if there is no PSP to write to: nothing is kept on the computer."""
+        self._connected = psp_connected(self._books_dir)    # as it is now, not as it was last looked at
+        self._show_psp_state()
+        if self._connected:
+            return False
+        self.set_status(NO_PSP)
+        self.log(f"{NO_PSP} {HOW_TO_CONNECT}.", "warn")
+        return True
 
-    def _change_output(self) -> None:
-        chosen = filedialog.askdirectory(title="Choose the library folder",
-                                         initialdir=str(self.output_dir if self.output_dir.exists()
-                                                        else default_library().parent))
-        if chosen:
-            self.output_dir = Path(chosen)
-            self.settings["output_dir"] = chosen
-            self.refresh_library()
+    # -- the library -------------------------------------------------------
 
-    # -- library -----------------------------------------------------------
+    def refresh_library(self, wait: bool = False) -> None:
+        """List what is on the PSP, and what is still on the computer.
 
-    def refresh_library(self) -> None:
+        The reading is done off the UI thread (a memory stick is slow, and may
+        be pulled out half-way); ``wait`` does it here and now instead.
+        """
+        self._listing += 1
+        number, books, folders = self._listing, self._books_dir, list(self._computer_dirs)
+        if wait:
+            self._show_library(survey(books, folders))
+            return
+        threading.Thread(target=lambda: self._events.put(("library", number, survey(books, folders))),
+                         daemon=True).start()
+
+    def _show_library(self, shelf: Shelf) -> None:
         for row in self._rows:
             row.destroy()
         self._rows = []
-        self.folder_label.configure(text=_shorten(str(self.output_dir), 44))
-        stories = list_stories(self.output_dir)
-        catalogs = list_catalogs(self.output_dir)
-        if not stories and not catalogs:
-            self.empty_label.grid(row=0, column=0, pady=60)
+        self._shelf = shelf
+        self._connected = shelf.connected
+        look, parent = self.look, self.story_list
+
+        def add(row) -> None:
+            self._rows.append(row)
+
+        # catalogs first: there are few of them, and a new one should not hide under the stories
+        for info in shelf.catalogs:
+            add(LibraryRow(parent, look, info.name, _catalog_lines(info),
+                           [("Remove", lambda i=info: self.remove_catalog(i, True), "ghost", 76, False)],
+                           first=not self._rows))
+        for story in shelf.stories:
+            add(LibraryRow(parent, look, story.title, _story_lines(story),
+                           [("Remove", lambda s=story: self.remove_story(s, True), "ghost", 76, False)],
+                           first=not self._rows))
+        empty = not self._rows
+        if empty:
+            if shelf.connected:
+                text = "No stories on the PSP yet.\nPaste an AO3 link on the left and press Download to PSP."
+            else:
+                text = ("Your PSP is not connected.\n\n" + HOW_TO_CONNECT.replace(" and ", "\nand ")
+                        + ".\nStories are downloaded straight onto it.")
+            self.empty_label.configure(text=text)
+            self.empty_label.grid(row=0, column=0, pady=44)
         else:
             self.empty_label.grid_forget()
-        can_send = self._books_dir is not None
-        # catalogs first: there are few of them, and a new one should not hide under the stories
-        for info in catalogs:
-            self._rows.append(LibraryRow(self.story_list, self.look, info, info.name,
-                                         _catalog_lines(info), self.send_catalog,
-                                         self.remove_catalog, can_send, first=not self._rows))
-        for story in stories:
-            self._rows.append(LibraryRow(self.story_list, self.look, story, story.title,
-                                         _story_lines(story), self.send_one, self.remove_story,
-                                         can_send, first=not self._rows))
-        for i, row in enumerate(self._rows):
-            row.grid(row=i, column=0, sticky="ew")
-        self._update_send_state()
+
+        # what an earlier version kept on the computer, or an unplugged cable left there
+        waiting = len(shelf.waiting_stories) + len(shelf.waiting_catalogs)
+        if waiting:
+            add(GroupRow(parent, look, "Still on this computer",
+                         "Stories are kept on the PSP now. Move these over to read them.",
+                         "Move all to PSP", self.move_all, first=False))
+            for info in shelf.waiting_catalogs:
+                add(LibraryRow(parent, look, info.name, _catalog_lines(info),
+                               [("Move to PSP", lambda i=info: self.move_one_catalog(i), "primary", 96, True),
+                                ("Remove", lambda i=info: self.remove_catalog(i, False), "quiet", 70, False)],
+                               first=True))
+            for story in shelf.waiting_stories:
+                first = story is shelf.waiting_stories[0] and not shelf.waiting_catalogs
+                add(LibraryRow(parent, look, story.title, _story_lines(story),
+                               [("Move to PSP", lambda s=story: self.move_one(s), "primary", 96, True),
+                                ("Remove", lambda s=story: self.remove_story(s, False), "quiet", 70, False)],
+                               first=first))
+        for number, row in enumerate(self._rows, 1 if empty else 0):
+            row.grid(row=number, column=0, sticky="ew")
+
+        bits = []
+        if shelf.connected:
+            bits.append(_stories(len(shelf.stories)))
+            if shelf.catalogs:
+                bits.append(f"{len(shelf.catalogs)} catalog{'s' if len(shelf.catalogs) != 1 else ''}")
+            if shelf.free is not None:
+                bits.append(f"{_size(shelf.free)} free")
+        self.shelf_label.configure(text="  ·  ".join(bits))
+        self._show_target()
+        self._show_psp_state()
+        self._update_buttons()
         self.after(30, lambda: self._on_list_resize(None))
 
     def _on_list_resize(self, _event) -> None:
-        width = int(self.story_list.winfo_width() / self._scale()) - 220
+        width = int(self.story_list.winfo_width() / self._scale())
         for row in self._rows:
             row.set_wrap(width)
 
-    def remove_story(self, story: Story) -> None:
-        if not messagebox.askyesno("Remove story", f"Remove “{story.title}” from the library?\n\n"
-                                   "This deletes the downloaded files on this computer. "
-                                   "Copies already on the PSP are not touched.", parent=self):
+    def remove_story(self, story: Story, on_psp: bool) -> None:
+        if self._busy():
             return
-        try:
-            delete_story(story.path)
-        except OSError as exc:
-            self.log(f"Could not remove {story.title}: {exc}", "bad")
-        self.refresh_library()
+        if on_psp:
+            question = (f"Remove “{story.title}” from the PSP?\n\n"
+                        "The story is deleted from the memory stick, and your bookmark in it with it. "
+                        "To read it again, download it once more.")
+        else:
+            question = (f"Remove “{story.title}” from this computer?\n\n"
+                        "This deletes the copy that was downloaded here. What is on the PSP is not touched.")
+        if messagebox.askyesno("Remove story", question, parent=self):
+            self._run(lambda: self._remove_worker(story.title, lambda: delete_story(story.path),
+                                                  "the PSP" if on_psp else "this computer"))
 
-    def remove_catalog(self, info: CatalogInfo) -> None:
-        if not messagebox.askyesno("Remove catalog", f"Remove the catalog “{info.name}”?\n\n"
-                                   "This deletes it on this computer and, if the PSP is connected, "
-                                   "on the PSP. Stories are not touched.", parent=self):
+    def remove_catalog(self, info: CatalogInfo, on_psp: bool) -> None:
+        if self._busy():
             return
-        try:
-            delete_catalog(info.path, self._books_dir)
-        except OSError as exc:
-            self.log(f"Could not remove the catalog {info.name}: {exc}", "bad")
-        self.refresh_library()
+        if on_psp:
+            question = (f"Remove the catalog “{info.name}” from the PSP?\n\n"
+                        "Stories are not touched, and what was asked for from it stays asked for.")
+        else:
+            question = (f"Remove the catalog “{info.name}” from this computer?\n\n"
+                        "What is on the PSP is not touched.")
+        if messagebox.askyesno("Remove catalog", question, parent=self):
+            self._run(lambda: self._remove_worker(info.name, lambda: delete_catalog(info.path),
+                                                  "the PSP" if on_psp else "this computer"))
 
-    # -- PSP target --------------------------------------------------------
+    # -- the PSP -----------------------------------------------------------
 
-    def _refresh_targets(self, announce: bool) -> None:
-        self._sticks = find_memory_sticks()
+    def _list_targets(self, sticks: list[Path]) -> None:
+        """Put the memory sticks that are there, and the folder chosen by hand, in the menu."""
+        self._sticks = list(sticks)
         values = [f"{stick}  (memory stick)" for stick in self._sticks]
         custom = self.settings["psp_dir"]
         if custom and all(str(s) != custom for s in self._sticks):
             values.append(custom)
         values.append("Choose folder…")
         self.target_menu.configure(values=values)
+
+    def _refresh_targets(self, announce: bool) -> None:
+        """Look for memory sticks now (the Rescan button; it also happens by itself, see _watch_psp)."""
+        self._list_targets(find_memory_sticks())
         if announce:
             found = len(self._sticks)
             self.log(f"Found {found} memory stick{'s' if found != 1 else ''}."
-                     if found else "No PSP memory stick found. Connect the PSP in USB mode, "
+                     if found else f"No PSP memory stick found. {HOW_TO_CONNECT}, "
                                    "or choose a folder (for PPSSPP: its memstick folder).", "muted")
-            if found and not self.settings["psp_dir"]:
-                self._set_target(str(self._sticks[0]))
-            self._show_psp_state()
-            self._refresh_requests()        # a PSP that was just plugged in may be asking for stories
+        if self._sticks and not psp_connected(self._books_dir):
+            self._set_target(str(self._sticks[0]), announce)
+        else:
+            self._after_target(announce)    # a PSP that was just plugged in may be asking for stories
 
     def _on_target_menu(self, choice: str) -> None:
         if choice.startswith("Choose folder"):
             chosen = filedialog.askdirectory(
                 title="Choose the memory stick (or PPSSPP's memstick folder)")
+            if chosen:
+                try:
+                    # a folder chosen by hand becomes a memory stick: PSP/GAME/PSPJournal/books
+                    resolve_books_dir(Path(chosen)).mkdir(parents=True, exist_ok=True)
+                except OSError:
+                    pass
             self._set_target(chosen or self.settings["psp_dir"])
         else:
             self._set_target(choice.split("  (memory stick)")[0])
@@ -726,16 +859,32 @@ class App(ctk.CTk):
             self._books_dir = resolve_books_dir(Path(folder))
             self.settings["psp_dir"] = folder
             self.target_menu.set(_shorten(folder, 38))
-            self.target_label.configure(text=f"Stories go to  {self._books_dir}")
             if announce:
-                self.log(f"PSP folder set to {self._books_dir}", "muted")
+                self.log(f"The PSP's stories are in {self._books_dir}", "muted")
         else:
             self._books_dir = None
             self.target_menu.set("Not set")
-            self.target_label.configure(
-                text="Connect your PSP with USB mode on, then press Rescan - or choose a folder.")
+        self._after_target(announce)
+
+    def _after_target(self, announce: bool = True) -> None:
+        """The PSP was chosen, plugged in or pulled out: show how things are now."""
+        self._connected = psp_connected(self._books_dir)
+        self._show_target()
         self._show_psp_state()
         self._refresh_requests(announce)
+        self.refresh_library()
+
+    def _psp_changed(self, sticks: list[Path]) -> None:
+        """A memory stick was plugged in or pulled out (see _watch_psp)."""
+        was = self._connected
+        self._list_targets(sticks)
+        if sticks and not psp_connected(self._books_dir):
+            # the first PSP ever, or the same one under another drive letter
+            self._set_target(str(sticks[0]), announce=False)
+        else:
+            self._after_target()
+        if self._connected != was:
+            self.log("PSP connected." if self._connected else "PSP disconnected.", "muted")
 
     def _refresh_requests(self, announce: bool = True) -> None:
         """Look for stories asked for in the reader's Browse screen, and offer to get them."""
@@ -753,15 +902,17 @@ class App(ctk.CTk):
                 names = ", ".join(f"“{request.label}”" for request in self._requests[:3])
                 more = f" and {count - 3} more" if count > 3 else ""
                 self.log(f"The PSP asks for {_stories(count)}: {names}{more}.", "muted")
-        self._update_send_state()
+        self._update_buttons()
 
-    def _update_send_state(self) -> None:
-        ready = self._books_dir is not None and not self._busy()
-        _enable(self.send_all_button, ready and bool(self._rows))
+    def _update_buttons(self) -> None:
+        """Nothing that writes may be pressed while something is being written, or without the PSP."""
+        idle = not self._busy()
+        ready = idle and self._connected
         _enable(self.install_button, ready)
         _enable(self.requests_button, ready and bool(self._requests))
         for row in self._rows:
-            _enable(row.send_button, ready)
+            for button, needs_psp in row.buttons:
+                _enable(button, ready if needs_psp else idle)
 
     # -- starting work -----------------------------------------------------
 
@@ -774,60 +925,69 @@ class App(ctk.CTk):
         if not jobs:
             self.set_status("Paste at least one AO3 link first.")
             return
+        if self._no_psp():
+            return                          # (the links stay in their box)
         self.links.delete("1.0", "end")
-        self._run(lambda: self._download_worker(jobs))
+        books = self._books_dir
+        self._run(lambda: self._download_worker(jobs, books))
 
     def import_files(self) -> None:
-        if self._busy():
+        if self._busy() or self._no_psp():
             return
         names = filedialog.askopenfilenames(
             title="Choose HTML files saved from AO3 (a story's Download > HTML, or a saved listing)",
             filetypes=[("HTML saved from AO3", "*.html *.htm"), ("All files", "*.*")])
         jobs = [Job(label=Path(n).name, file=Path(n)) for n in names]
+        books = self._books_dir
         if jobs:
-            self._run(lambda: self._download_worker(jobs))
+            self._run(lambda: self._download_worker(jobs, books))
 
-    def send_one(self, story: Story) -> None:
-        if not self._busy() and self._books_dir is not None:
-            self._run(lambda: self._send_worker([story], []))
+    def move_one(self, story: Story) -> None:
+        if not self._busy() and not self._no_psp():
+            books = self._books_dir
+            self._run(lambda: self._move_worker([story], [], books))
 
-    def send_catalog(self, info: CatalogInfo) -> None:
-        if not self._busy() and self._books_dir is not None:
-            self._run(lambda: self._send_worker([], [info]))
+    def move_one_catalog(self, info: CatalogInfo) -> None:
+        if not self._busy() and not self._no_psp():
+            books = self._books_dir
+            self._run(lambda: self._move_worker([], [info], books))
 
-    def send_all(self) -> None:
-        if not self._busy() and self._books_dir is not None:
-            stories = [row.item for row in self._rows if isinstance(row.item, Story)]
-            catalogs = [row.item for row in self._rows if isinstance(row.item, CatalogInfo)]
-            self._run(lambda: self._send_worker(stories, catalogs))
+    def move_all(self) -> None:
+        if not self._busy() and not self._no_psp():
+            stories, catalogs = list(self._shelf.waiting_stories), list(self._shelf.waiting_catalogs)
+            books = self._books_dir
+            self._run(lambda: self._move_worker(stories, catalogs, books))
 
     def get_requests(self) -> None:
-        """Download the stories the PSP asked for, and send them to it."""
-        if self._busy() or self._books_dir is None:
+        """Download the stories the PSP asked for, onto the PSP."""
+        if self._busy() or self._no_psp():
             return
-        requests = read_requests(self._books_dir)       # as the list is now, not when last looked at
+        books = self._books_dir
+        requests = read_requests(books)                 # as the list is now, not when last looked at
         if requests:
-            self._run(lambda: self._requests_worker(requests))
+            self._run(lambda: self._requests_worker(requests, books))
         else:
             self._refresh_requests()
 
     def install_reader_app(self) -> None:
-        if self._busy() or self._books_dir is None:
+        if self._busy() or self._no_psp():
             return
+        books = self._books_dir
         # The packaged program has no checkout to find a build in, and must not
         # go looking beside itself: an EBOOT.PBP in a Downloads folder could be
         # any PSP program.
         eboot = None if FROZEN else find_eboot(CHECKOUT)
         if eboot is None:
             # nothing built on this machine: fetch the latest released build
-            self._run(self._reader_worker)
+            self._run(lambda: self._reader_worker(books))
             return
         try:
-            target = install_reader(eboot, self._books_dir)
+            target = install_reader(eboot, books)
         except OSError as exc:
             self.log(f"Could not install the reader: {exc}", "bad")
             return
         self.log(f"Reader installed: {target}", "ok")
+        self.refresh_library()
 
     def _run(self, target: Callable[[], None]) -> None:
         self._cancel = threading.Event()
@@ -835,25 +995,42 @@ class App(ctk.CTk):
         self.progress.set(0)
         self._worker = threading.Thread(target=target, daemon=True)
         self._worker.start()
-        self._update_send_state()
+        self._update_buttons()
 
     # -- worker threads (no Tk calls in here: only self._events.put) --------
 
-    def _attempt(self, job: Job, index: int, total: int, fetcher: Fetcher, options: BundleOptions):
-        """Run job number ``index`` of ``total``.
+    def _watch_psp(self, sticks: list[Path]) -> None:
+        """Notice the PSP being plugged in or pulled out, so nobody has to press Rescan."""
+        last = ([str(s) for s in sticks], psp_connected(self._books_dir))
+        while not self._closing.wait(2.0):
+            try:
+                sticks = find_memory_sticks()
+                now = ([str(s) for s in sticks], psp_connected(self._books_dir))
+            except OSError:
+                continue
+            if now != last:
+                last = now
+                self._events.put(("psp", sticks))
+
+    def _attempt(self, job: Job, index: int, total: int, fetcher: Fetcher, options: BundleOptions,
+                 books: Path):
+        """Run job number ``index`` of ``total``: fetch it and write it onto the PSP.
 
         Returns ``(result, None)``, or ``(None, error)`` after logging why
-        not.  Only a cancellation is raised.
+        not.  Only a cancellation is raised.  A result whose ``kept_back`` is
+        set could not be written to the PSP and is on the computer instead.
         """
         put = self._events.put
         put(("job", index, total, job.label))
         try:
             result = run_job(
-                job, self.output_dir, options, fetcher=fetcher,
+                job, books, options, fetcher=fetcher,
                 allow_adult=bool(self.settings["allow_adult"]),
                 pages=int(self.settings["catalog_pages"] or DEFAULT_PAGES),
                 on_status=lambda m: put(("status", m)),
-                on_progress=lambda i, n: put(("progress", (index + i / max(n, 1)) / total)))
+                on_progress=lambda i, n: put(("progress", (index + i / max(n, 1)) / total)),
+                catalog_root=books.parent, fallback_root=self.computer_dir,
+                still_there=lambda: psp_connected(books))
         except CancelledError:
             raise
         except AdultContentError as exc:
@@ -865,70 +1042,60 @@ class App(ctk.CTk):
         except Exception as exc:                                      # noqa: BLE001
             put(("log", f"{job.label}: unexpected error: {exc!r}", "bad"))
             return None, exc
-        verb = "Updated" if result.updated_existing else "Saved"
-        if isinstance(result, CatalogResult):
-            put(("log", f"{verb} the catalog “{result.name}” - {result.works:,} "
-                        f"work{'s' if result.works != 1 else ''} to browse on the PSP", "ok"))
+        story = not isinstance(result, CatalogResult)
+        if story:
+            what = (f"“{result.title}” by {result.author} - "
+                    f"{result.chapters} chapters, {result.words:,} words")
         else:
-            put(("log", f"{verb} “{result.title}” by {result.author} - "
-                        f"{result.chapters} chapters, {result.words:,} words", "ok"))
+            what = (f"the catalog “{result.name}” - {result.works:,} "
+                    f"work{'s' if result.works != 1 else ''} to browse")
+        if result.kept_back:
+            put(("log", f"Could not write to the PSP ({result.kept_back}). Kept on this computer "
+                        f"instead: {what}. Press Move to PSP once the PSP is connected.", "warn"))
+        else:
+            put(("log", f"{'Updated' if result.updated_existing else 'Saved'} {what} - on the PSP", "ok"))
+            if story:
+                try:                            # a story that was asked for on the PSP no longer is
+                    remove_request(books, read_meta(result.path).get("work_id", ""))
+                except OSError:
+                    pass
         for warning in result.warnings:
             put(("log", warning, "warn"))
         put(("refresh",))
         return result, None
 
-    def _deliver(self, result, books: Path) -> bool:
-        """Copy a fresh story or catalog to the PSP.  True if it got there."""
-        put = self._events.put
-        try:
-            if isinstance(result, CatalogResult):
-                send_catalog(result.path, books)
-                put(("log", f"Sent the catalog “{result.name}” to the PSP.", "ok"))
-            else:
-                send_to_psp(result.path, books)
-                put(("log", f"Sent “{result.title}” to the PSP.", "ok"))
-        except OSError as exc:
-            put(("log", f"Could not copy to the PSP: {exc.strerror or exc}", "bad"))
-            return False
-        return True
-
     def _bundle_options(self) -> BundleOptions:
         return BundleOptions(include_notes=bool(self.settings["include_notes"]),
                              ascii_punctuation=bool(self.settings["ascii_punctuation"]))
 
-    def _download_worker(self, jobs: list[Job]) -> None:
+    def _download_worker(self, jobs: list[Job], books: Path) -> None:
         put = self._events.put
         options = self._bundle_options()
-        books = self._books_dir if self.settings["auto_send"] else None
         fetcher = Fetcher(on_status=lambda m: put(("status", m)), cancel=self._cancel)
         done = 0
         try:
             for index, job in enumerate(jobs):
                 if self._cancel.is_set():
                     break
-                result, error = self._attempt(job, index, len(jobs), fetcher, options)
-                if error is not None:
-                    continue
-                done += 1
-                if books is not None:
-                    self._deliver(result, books)
+                result, error = self._attempt(job, index, len(jobs), fetcher, options, books)
+                if error is None and not result.kept_back:
+                    done += 1
         except CancelledError:
             put(("log", "Cancelled.", "muted"))
-        put(("finished", f"{done} of {len(jobs)} downloaded." if len(jobs) > 1 else ""))
+        put(("finished", f"{done} of {len(jobs)} on the PSP." if len(jobs) > 1 else ""))
 
-    def _requests_worker(self, requests: list[Request]) -> None:
-        """Download what was asked for on the PSP and send it there."""
+    def _requests_worker(self, requests: list[Request], books: Path) -> None:
+        """Download what was asked for on the PSP, onto the PSP."""
         put = self._events.put
         options = self._bundle_options()
-        books = self._books_dir
         fetcher = Fetcher(on_status=lambda m: put(("status", m)), cancel=self._cancel)
-        sent = 0
+        done = 0
         try:
             for index, request in enumerate(requests):
                 if self._cancel.is_set():
                     break
                 job = Job(label=request.label, work_id=request.work_id)
-                result, error = self._attempt(job, index, len(requests), fetcher, options)
+                result, error = self._attempt(job, index, len(requests), fetcher, options, books)
                 if isinstance(error, WorkNotFoundError):
                     # deleted or hidden since the catalog was made: asking again will not help
                     try:
@@ -937,48 +1104,62 @@ class App(ctk.CTk):
                     except OSError:
                         pass
                 # anything else that failed stays on the list, for the next time
-                if error is None and self._deliver(result, books):
-                    sent += 1
+                if error is None and not result.kept_back:
+                    done += 1
                     try:
-                        remove_request(books, request.work_id)      # (sending it does this too)
+                        remove_request(books, request.work_id)      # (writing it does this too)
                     except OSError:
                         pass
         except CancelledError:
             put(("log", "Cancelled.", "muted"))
-        put(("finished", f"{sent} of the {_stories(len(requests))} asked for "
-                         f"{'is' if sent == 1 else 'are'} on the PSP now."))
+        put(("finished", f"{done} of the {_stories(len(requests))} asked for "
+                         f"{'is' if done == 1 else 'are'} on the PSP now."))
 
-    def _send_worker(self, stories: list[Story], catalogs: list[CatalogInfo]) -> None:
+    def _move_worker(self, stories: list[Story], catalogs: list[CatalogInfo], books: Path) -> None:
+        """Put what is still on the computer on the PSP, and remove it here."""
         put = self._events.put
         total = len(stories) + len(catalogs)
-        sent = copied = 0
+        moved = copied = 0
         for index, story in enumerate(stories):
             if self._cancel.is_set():
                 break
-            put(("status", f"Copying “{story.title}” to the PSP…"))
+            put(("status", f"Moving “{story.title}” to the PSP…"))
             try:
-                send_to_psp(story.path, self._books_dir,
-                            progress=lambda i, n, k=index: put(("progress", (k + i / n) / total)))
+                move_to_psp(story.path, books,
+                            progress=lambda i, n, k=index: put(("progress", (k + i / max(n, 1)) / total)))
             except OSError as exc:
-                put(("log", f"Could not copy “{story.title}”: {exc.strerror or exc}", "bad"))
+                put(("log", f"Could not move “{story.title}”: {exc.strerror or exc}", "bad"))
                 continue
-            sent += 1
-            put(("log", f"Sent “{story.title}” to the PSP.", "ok"))
+            moved += 1
+            put(("log", f"Moved “{story.title}” to the PSP.", "ok"))
         for info in catalogs:
             if self._cancel.is_set():
                 break
             try:
-                send_catalog(info.path, self._books_dir)
+                move_catalog(info.path, books)
             except OSError as exc:
-                put(("log", f"Could not copy the catalog “{info.name}”: {exc.strerror or exc}", "bad"))
+                put(("log", f"Could not move the catalog “{info.name}”: {exc.strerror or exc}", "bad"))
                 continue
             copied += 1
-            put(("log", f"Sent the catalog “{info.name}” to the PSP.", "ok"))
-        parts = ([_stories(sent)] if sent else []) + \
+            put(("log", f"Moved the catalog “{info.name}” to the PSP.", "ok"))
+        parts = ([_stories(moved)] if moved else []) + \
                 ([f"{copied} catalog{'s' if copied != 1 else ''}"] if copied else [])
-        put(("finished", f"{' and '.join(parts)} copied to {self._books_dir.parent}" if parts else ""))
+        put(("refresh",))
+        put(("finished", f"{' and '.join(parts)} moved to the PSP." if parts else ""))
 
-    def _reader_worker(self) -> None:
+    def _remove_worker(self, name: str, remove: Callable[[], None], where: str) -> None:
+        put = self._events.put
+        put(("status", f"Removing “{name}”…"))
+        try:
+            remove()
+        except OSError as exc:
+            put(("log", f"Could not remove “{name}”: {exc.strerror or exc}", "bad"))
+        else:
+            put(("log", f"Removed “{name}” from {where}.", "muted"))
+        put(("refresh",))
+        put(("finished", ""))
+
+    def _reader_worker(self, books: Path) -> None:
         put = self._events.put
         put(("status", "Downloading the reader app…"))
         try:
@@ -992,12 +1173,13 @@ class App(ctk.CTk):
             put(("log", f"Could not check for a newer reader app ({exc}); "
                         "installing the one downloaded earlier.", "warn"))
         try:
-            target = install_reader(eboot, self._books_dir)
+            target = install_reader(eboot, books)
         except OSError as exc:
             put(("log", f"Could not install the reader: {exc.strerror or exc}", "bad"))
             put(("finished", ""))
             return
         put(("log", f"Reader installed: {target}", "ok"))
+        put(("refresh",))
         put(("finished", "Reader app installed"))
 
     # -- UI thread: apply events -------------------------------------------
@@ -1020,10 +1202,15 @@ class App(ctk.CTk):
                     self.log(event[1], event[2])
                 elif kind == "refresh":
                     self.refresh_library()
+                elif kind == "library":
+                    if event[1] == self._listing:   # (an older listing has been overtaken)
+                        self._show_library(event[2])
+                elif kind == "psp":
+                    self._psp_changed(event[1])
                 elif kind == "finished":
                     self.progress.set(1.0 if event[1] or not self._cancel.is_set() else 0)
                     self.set_status(event[1])
-                    self.download_button.configure(text="Download")
+                    self.download_button.configure(text="Download to PSP")
                     self._worker = None
                     self._refresh_requests()        # (also brings the buttons back)
         except queue.Empty:
@@ -1033,6 +1220,10 @@ class App(ctk.CTk):
     def _on_close(self) -> None:
         self._cancel.set()
         self.destroy()
+
+    def destroy(self) -> None:
+        self._closing.set()                         # (the thread that watches for the PSP)
+        super().destroy()
 
 
 def _shorten(text: str, limit: int) -> str:
@@ -1054,14 +1245,24 @@ def self_test() -> int:
 
     This is how a packaged build is checked: it fails if Tk, the theme files
     or the fonts did not make it into the package.  Preferences are
-    throw-away, so the user's own are neither read nor written.
+    throw-away, so the user's own are neither read nor written, and the
+    library shown is an empty folder standing in for a PSP.
     """
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
-        app = App(settings=Settings(Path(tmp) / "settings.json"))
+        stick = Path(tmp) / "stick"
+        resolve_books_dir(stick).mkdir(parents=True)
+        settings = Settings(Path(tmp) / "settings.json")
+        settings.data["psp_dir"] = str(stick)
+        app = App(output_dir=Path(tmp) / "computer", settings=settings)
+        app.refresh_library(wait=True)
         app.update()
         widgets = len(app.winfo_children())
+        connected = app._connected
         app.destroy()
+    if not connected:
+        print("self-test failed: the folder standing in for a PSP was not found")
+        return 1
     print(f"self-test passed: the window opened ({widgets} panels)")
     return 0

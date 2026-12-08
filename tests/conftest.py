@@ -10,6 +10,18 @@ sys.path.insert(0, str(ROOT))
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def no_real_psp(monkeypatch):
+    """No test looks at, let alone writes to, a PSP that happens to be connected.
+
+    The downloader writes to the memory stick it finds; a test that wants
+    one says which folder stands in for it.
+    """
+    from pspjournal import library
+
+    monkeypatch.setattr(library, "find_memory_sticks", lambda: [])
+
+
 @pytest.fixture
 def fixture_html():
     def load(name: str) -> str:

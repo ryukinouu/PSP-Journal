@@ -40,6 +40,14 @@ void library_scan(Library *lib, const char *books_dir);
 void library_free(Library *lib);
 /* Index of the story that is AO3 work `work_id`, or -1. */
 int library_find_work(const Library *lib, uint32_t work_id);
+/*
+ * Delete a story from the Memory Stick: every file in its folder (chapters,
+ * meta.txt, the bookmark), then the folder.  `story_dir` is a folder name
+ * inside books/, never a path.  Returns false if the folder is still there.
+ */
+bool library_delete_story(const char *books_dir, const char *story_dir);
+/* Take item `index` off the list (its story is gone). */
+void library_remove(Library *lib, int index);
 
 typedef struct {
     char file[32];          /* file name inside the story folder */
