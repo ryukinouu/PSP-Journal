@@ -626,7 +626,7 @@ void reader_draw(Reader *r, Canvas *c)
         if (ln->kind == LINE_TEXT)
             draw_text_line(r, c, ln, sy);
         else if (ln->kind == LINE_RULE)
-            gfx_fill_rect(c, ln->x + ln->w / 6, sy + ln->h / 2, ln->w - ln->w / 3, 1, theme.faint);
+            ui_rule(c, ln->x + ln->w / 6, sy, ln->w - ln->w / 3, ln->h);
     }
     gfx_reset_clip(c);
 }

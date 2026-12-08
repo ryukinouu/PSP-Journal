@@ -11,9 +11,16 @@
  * The dark theme is Raven Suite's own look: blue-black ink, with the colour
  * this app has in the hub for what matters.  The light one is paper to read
  * on in daylight, with the same colour made deep enough to read on it.
+ * The pink one is rose paper with plum ink, and hearts here and there.  Its
+ * colours are ones 16-bit colour holds exactly, so the pinks stay one hue:
+ * rounded to 5-6-5 bits, a pale pink otherwise drifts towards lilac.
+ *
+ * A toast is raised ink on the first two themes: it stands out from paper, and
+ * from the page's own ink by its edge.
  */
 static const Theme themes[THEME_COUNT] = {
     [THEME_DARK] = {
+        .name = "Dark",
         .bg = PIX_HEX(0x0B0D13),
         .text = PIX_HEX(0xDDE1EC),          /* a little under white: easier on the eyes */
         .dim = PIX_HEX(0x9CA3B5),
@@ -27,8 +34,13 @@ static const Theme themes[THEME_COUNT] = {
         .accent = PIX_HEX(0xF0716A),
         .on_accent = PIX_HEX(0x07080C),
         .quote = PIX_HEX(0x3A4152),
+        .scrim = PIX_HEX(0x000008),         /* black, as near as 16-bit colour gets without a green cast */
+        .toast = PIX_HEX(0x1E2330),
+        .toast_line = PIX_HEX(0x474E61),
+        .toast_text = PIX_HEX(0xEEF0F6),
     },
     [THEME_LIGHT] = {
+        .name = "Light",
         .bg = PIX_HEX(0xF5F2EA),            /* paper */
         .text = PIX_HEX(0x1B1D25),
         .dim = PIX_HEX(0x646A7A),
@@ -42,6 +54,32 @@ static const Theme themes[THEME_COUNT] = {
         .accent = PIX_HEX(0xC9483F),
         .on_accent = PIX_HEX(0xFFFFFF),
         .quote = PIX_HEX(0xB9B4A9),
+        .scrim = PIX_HEX(0x000008),
+        .toast = PIX_HEX(0x1E2330),
+        .toast_line = PIX_HEX(0x474E61),
+        .toast_text = PIX_HEX(0xEEF0F6),
+    },
+    [THEME_PINK] = {
+        .name = "Pink",
+        .bg = PIX_HEX(0xFFE7EF),            /* rose paper */
+        .text = PIX_HEX(0x422039),          /* plum */
+        .dim = PIX_HEX(0x84556B),
+        .faint = PIX_HEX(0xF7C7D6),
+        .rule = PIX_HEX(0xF7CFDE),
+        .outline = PIX_HEX(0xEFAAC6),
+        .bar = PIX_HEX(0xFFDBE7),
+        .panel = PIX_HEX(0xFFF3F7),
+        .select = PIX_HEX(0xFFCFDE),
+        .select_line = PIX_HEX(0xF78EB5),
+        .accent = PIX_HEX(0xCE246B),        /* raspberry: deep enough for small text on the paper */
+        .on_accent = PIX_HEX(0xFFFFFF),
+        .quote = PIX_HEX(0xEFA2BD),
+        .scrim = PIX_HEX(0x391831),         /* plum: the page behind the panel stays rosy */
+        .toast = PIX_HEX(0x4A2042),         /* plum, edged in pink */
+        .toast_line = PIX_HEX(0xF78EB5),
+        .toast_text = PIX_HEX(0xFFF3F7),
+        .charm = PIX_HEX(0xEF518C),         /* the hearts: brighter than the accent */
+        .motif = MOTIF_HEARTS,
     },
 };
 
@@ -158,6 +196,69 @@ void ui_app_tile(Canvas *c, int x, int y, int size)
         gfx_fill_rect(c, x + strokes[i].x * k, y + strokes[i].y * k, strokes[i].w * k, strokes[i].h * k, ink);
 }
 
+/* ---- the theme's ornament ------------------------------------------------ */
+
+#define CHARM_W   9
+#define CHARM_H   8
+#define CHARM_GAP 7     /* between a word and the ornament after it */
+
+/* Hearts, as coverage (0..255) of each pixel. */
+static const uint8_t heart[CHARM_W * CHARM_H] = {
+      0, 150, 222, 150,   0, 150, 222, 150,   0,
+    150, 255, 255, 255, 130, 255, 255, 255, 150,
+    222, 255, 255, 255, 255, 255, 255, 255, 222,
+    190, 255, 255, 255, 255, 255, 255, 255, 190,
+     80, 255, 255, 255, 255, 255, 255, 255,  80,
+      0, 150, 255, 255, 255, 255, 255, 150,   0,
+      0,   0, 140, 255, 255, 255, 140,   0,   0,
+      0,   0,   0,  60, 190,  60,   0,   0,   0,
+};
+static const uint8_t small_heart[7 * 6] = {
+     40, 210, 190,   0, 190, 210,  40,
+    210, 255, 255, 150, 255, 255, 210,
+    210, 255, 255, 255, 255, 255, 210,
+     90, 255, 255, 255, 255, 255,  90,
+      0, 130, 255, 255, 255, 130,   0,
+      0,   0,  70, 200,  70,   0,   0,
+};
+
+void ui_charm_at(Canvas *c, int cx, int cy, bool small, pixel_t color)
+{
+    if (theme.motif != MOTIF_HEARTS) return;
+    if (small)
+        gfx_blit_alpha(c, cx - 3, cy - 3, small_heart, 7, 6, color);
+    else
+        gfx_blit_alpha(c, cx - CHARM_W / 2, cy - CHARM_H / 2, heart, CHARM_W, CHARM_H, color);
+}
+
+int ui_charm_width(void)
+{
+    return theme.motif == MOTIF_NONE ? 0 : CHARM_GAP + CHARM_W;
+}
+
+int ui_charm(Canvas *c, int x, int baseline)
+{
+    if (theme.motif == MOTIF_NONE) return x;
+    /* it sits on the baseline, about as tall as a capital letter */
+    ui_charm_at(c, x + CHARM_GAP + CHARM_W / 2, baseline - CHARM_H / 2, false, theme.charm);
+    return x + CHARM_GAP + CHARM_W;
+}
+
+void ui_rule(Canvas *c, int x, int y, int w, int h)
+{
+    int mid = y + h / 2;
+    int gap = CHARM_W / 2 + 6;
+
+    if (theme.motif == MOTIF_NONE || h < CHARM_H || w < 8 * gap) {
+        gfx_fill_rect(c, x, mid, w, 1, theme.faint);
+        return;
+    }
+    /* the line parts around the ornament */
+    gfx_fill_rect(c, x, mid, w / 2 - gap, 1, theme.faint);
+    gfx_fill_rect(c, x + w / 2 + gap, mid, w - w / 2 - gap, 1, theme.faint);
+    ui_charm_at(c, x + w / 2, mid + 1, false, theme.charm);
+}
+
 /* ---- bars ---------------------------------------------------------------- */
 
 /* The bar itself, with the clock and battery; then the title from `x` on. */
@@ -166,22 +267,31 @@ static void header(Canvas *c, int x, const char *title, const char *detail)
     char status[32];
     int baseline = UI_HEADER_H - 8;
     int right = SCREEN_W - 10;
-    int room;
+    int charm_w = ui_charm_width();
+    int room, title_w;
 
     ui_status(status, sizeof(status));
     right -= text_width(FONT_UI_SMALL, status, -1);
     ui_text(c, FONT_UI_SMALL, right, baseline, status, theme.dim);
 
     room = right - x - 14;
+    title_w = text_width(FONT_UI_TITLE, title, -1);
     if (detail && detail[0]) {
         /* the detail gives way to the title: it is only shown if both fit */
         int detail_w = text_width(FONT_UI_SMALL, detail, -1);
-        int title_w = text_width(FONT_UI_TITLE, title, -1);
-        if (title_w + 12 + detail_w <= room) {
+        int gap = charm_w ? 8 : 12;
+        if (title_w + charm_w + gap + detail_w <= room) {
             x = ui_text(c, FONT_UI_TITLE, x, baseline, title, theme.text);
-            ui_text(c, FONT_UI_SMALL, x + 12, baseline, detail, theme.dim);
+            x = ui_charm(c, x, baseline);
+            ui_text(c, FONT_UI_SMALL, x + gap, baseline, detail, theme.dim);
             return;
         }
+    }
+    if (charm_w && title_w + charm_w <= room) {
+        /* the ornament too gives way to the title */
+        x = ui_text(c, FONT_UI_TITLE, x, baseline, title, theme.text);
+        ui_charm(c, x, baseline);
+        return;
     }
     ui_text_fit(c, FONT_UI_TITLE, x, baseline, room, title, theme.text);
 }
@@ -258,6 +368,9 @@ void ui_progress(Canvas *c, int x, int y, int w, int h, int permille, pixel_t fi
     gfx_round_rect(c, x, y, w, h, h / 2, theme.faint, CORNERS_ALL);
     if (permille > 0 && done < h) done = MAX(h, 2);     /* started: show at least a sliver */
     gfx_round_rect(c, x, y, MIN(done, w), h, h / 2, fill, CORNERS_ALL);
+    /* a bar thick enough to carry one ends in the theme's ornament */
+    if (permille > 0 && h >= 3 && w >= 16)
+        ui_charm_at(c, CLAMP(x + done, x + 3, x + w - 4), y + h / 2 + 1, true, fill);
 }
 
 void ui_scrollbar(Canvas *c, int y, int h, int count, int top, int visible)
@@ -268,6 +381,7 @@ void ui_scrollbar(Canvas *c, int y, int h, int count, int top, int visible)
     thumb_h = MAX(12, h * visible / count);
     thumb_y = y + (h - thumb_h) * top / (count - visible);
     gfx_fill_rect(c, SCREEN_W - 4, thumb_y, 2, thumb_h, theme.outline);
+    ui_charm_at(c, SCREEN_W - 4, thumb_y + thumb_h / 2, true, theme.charm);
 }
 
 void ui_message(Canvas *c, const char *title, const char *line1, const char *line2, const char *line3)
@@ -357,12 +471,12 @@ void ui_toast_clear(void)
 void ui_toast_draw(Canvas *c, uint32_t now_ms)
 {
     int w, x, y = SCREEN_H - 58, h = 26;
+    int charm_w = theme.motif == MOTIF_NONE ? 0 : CHARM_W + 6;     /* the ornament comes first */
 
     if (!ui_toast_active(now_ms)) return;
-    w = MIN(text_width(FONT_UI, toast.text, -1) + 28, SCREEN_W - 24);
+    w = MIN(text_width(FONT_UI, toast.text, -1) + 28 + charm_w, SCREEN_W - 24);
     x = (SCREEN_W - w) / 2;
-    /* raised ink on either theme: it stands out from paper, and from the page's own ink
-     * by its edge */
-    ui_panel(c, x, y, w, h, 12, PIX_HEX(0x1E2330), PIX_HEX(0x474E61));
-    ui_text_fit(c, FONT_UI, x + 14, y + 17, w - 28, toast.text, PIX_HEX(0xEEF0F6));
+    ui_panel(c, x, y, w, h, 12, theme.toast, theme.toast_line);
+    ui_charm_at(c, x + 14 + CHARM_W / 2, y + h / 2, false, theme.toast_line);
+    ui_text_fit(c, FONT_UI, x + 14 + charm_w, y + 17, w - 28 - charm_w, toast.text, theme.toast_text);
 }

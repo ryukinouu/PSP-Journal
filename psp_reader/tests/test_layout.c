@@ -1,6 +1,6 @@
 /*
- * Unit tests for the markup tokenizer, the streaming layout engine, and the
- * reader of catalogs and requests.
+ * Unit tests for the markup tokenizer, the streaming layout engine, the
+ * reader of catalogs and requests, and the settings file.
  *
  * These run on the build machine (make -f desktop.mk test): the code under
  * test has no SDL or PSP dependency, and glyph widths come from a fake font
@@ -14,7 +14,9 @@
 #include "catalog.h"
 #include "layout.h"
 #include "markup.h"
+#include "save.h"
 #include "stream.h"
+#include "ui.h"
 
 #define TMP_NAME "layout_test.tmp"
 
@@ -1000,6 +1002,91 @@ static void test_requests(void)
     requests_free(&rq);
 }
 
+/* settings.dat with its theme byte set to `theme`, checksum and all. */
+static void write_settings_with_theme(const char *path, int theme)
+{
+    uint8_t raw[104];
+    uint32_t sum = 2166136261u;
+    FILE *fp = fopen(path, "rb");
+
+    if (!fp || fread(raw, 1, sizeof(raw), fp) != sizeof(raw)) {
+        printf("cannot read %s\n", path);
+        exit(2);
+    }
+    fclose(fp);
+    raw[6] = (uint8_t)theme;
+    for (int i = 0; i < 100; i++) sum = (sum ^ raw[i]) * 16777619u;     /* FNV-1a */
+    for (int i = 0; i < 4; i++) raw[100 + i] = (uint8_t)(sum >> (8 * i));
+    fp = fopen(path, "wb");
+    if (!fp || fwrite(raw, 1, sizeof(raw), fp) != sizeof(raw)) {
+        printf("cannot write %s\n", path);
+        exit(2);
+    }
+    fclose(fp);
+}
+
+static void test_settings(void)
+{
+    char path[600];
+    Settings s, back;
+
+    printf("settings\n");
+    /* the numbers are in people's settings.dat: they must keep their meaning */
+    CHECK_INT(THEME_DARK, 0);
+    CHECK_INT(THEME_LIGHT, 1);
+    CHECK_INT(THEME_PINK, 2);
+    CHECK_INT(THEME_COUNT, 3);
+
+    snprintf(path, sizeof(path), "%ssettings.dat", tmp_dir);
+    remove(path);
+    settings_load(&back, tmp_dir);
+    CHECK_INT(back.theme, THEME_DARK);          /* no file: the defaults */
+    CHECK_INT(back.text_size, 1);
+
+    for (int id = 0; id < THEME_COUNT; id++) {
+        settings_defaults(&s);
+        s.theme = id;
+        s.text_size = 2;
+        s.family = 1;
+        snprintf(s.last_story, sizeof(s.last_story), "Sample_Story");
+        CHECK(settings_save(&s, tmp_dir));
+        settings_load(&back, tmp_dir);
+        CHECK_INT(back.theme, id);
+        CHECK_INT(back.text_size, 2);
+        CHECK_INT(back.family, 1);
+        CHECK(strcmp(back.last_story, "Sample_Story") == 0);
+    }
+
+    /* a theme from a later build than this one reads as light, as every number
+     * but 0 did when there were two themes; the rest of the file is still used */
+    write_settings_with_theme(path, THEME_COUNT);
+    settings_load(&back, tmp_dir);
+    CHECK_INT(back.theme, THEME_LIGHT);
+    CHECK_INT(back.text_size, 2);
+    write_settings_with_theme(path, 255);
+    settings_load(&back, tmp_dir);
+    CHECK_INT(back.theme, THEME_LIGHT);
+
+    /* and a theme that is out of range in memory is not written as such */
+    settings_defaults(&s);
+    s.theme = 40;
+    CHECK(settings_save(&s, tmp_dir));
+    settings_load(&back, tmp_dir);
+    CHECK(back.theme >= 0 && back.theme < THEME_COUNT);
+
+    /* a damaged file falls back to the defaults */
+    {
+        FILE *fp = fopen(path, "r+b");
+        if (fp) {
+            fputc(0x7F, fp);
+            fclose(fp);
+        }
+        settings_load(&back, tmp_dir);
+        CHECK_INT(back.theme, THEME_DARK);
+    }
+    remove(path);
+}
+
 int main(int argc, char **argv)
 {
     snprintf(tmp_dir, sizeof(tmp_dir), "%s/", argc > 1 ? argv[1] : ".");
@@ -1018,6 +1105,7 @@ int main(int argc, char **argv)
     test_lines();
     test_catalog();
     test_requests();
+    test_settings();
 
     remove(tmp_path);
     printf("%d checks, %d failed\n", checks, failures);

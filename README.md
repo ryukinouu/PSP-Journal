@@ -4,7 +4,7 @@
 
 Read stories from [Archive of Our Own](https://archiveofourown.org) offline on a
 PlayStation Portable. PSP-Journal is **Read** in
-[Raven Suite](https://mahirhassan.ca/raven-suite/), and wears its look.
+[Raven Suite](https://raven-suite.com/), and wears its look.
 
 It was called AO3-PSP until December 2026. Nothing has to be moved: a library
 in `Documents\AO3 Stories` and a Memory Stick with a `PSP/GAME/AO3Reader`
@@ -15,7 +15,7 @@ The project has two halves that meet at a small, documented file format:
 | | | |
 | --- | --- | --- |
 | **Downloader** | Python, desktop | Paste AO3 links into a window; it fetches each work, converts it (formatting, work skins and all) and copies it to the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead. |
-| **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, dark and light themes, bookmarks, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
+| **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, dark, light and pink themes, bookmarks, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
 
 ![The desktop downloader](docs/screenshots/downloader.png)
 
@@ -185,6 +185,7 @@ python psp_journal.py --requests --send-to E:/      # download what was asked fo
 | --- | --- |
 | ![The library](docs/screenshots/reader-library.png) | ![A story's chapter list, with a bookmark](docs/screenshots/reader-chapters.png) |
 | ![Reading in the dark theme](docs/screenshots/reader-dark.png) | ![Reading in the light theme](docs/screenshots/reader-light.png) |
+| ![Reading in the pink theme](docs/screenshots/reader-pink.png) | ![The library in the pink theme](docs/screenshots/reader-pink-library.png) |
 | ![A text-message conversation from a work skin](docs/screenshots/reader-messages.png) | ![The options panel](docs/screenshots/reader-options.png) |
 
 These are the PSP build's own screenshots, taken while it ran in PPSSPP. The
@@ -196,7 +197,7 @@ story is a short original one that ships with the tests.
 | L / R | Page up / down | Previous / next page |
 | ✕ | Open | Next page |
 | ○ | Back | Back to the chapter list (saves your place) |
-| △ | Dark / light theme | Dark / light theme |
+| △ | Next theme: dark, light, pink | Next theme: dark, light, pink |
 | □ | Library: Browse | Text size: small, medium, large, extra large |
 | D-pad ← → | | Previous / next chapter (press twice) |
 | Analog stick | | Scroll smoothly, at any speed |
@@ -216,8 +217,10 @@ story is a short original one that ships with the tests.
   and a heading is never left alone at the bottom. L always takes you back
   to exactly the page R came from.
 - **Dark mode** is Raven Suite's ink, blue-black with soft white text;
-  **light mode** is paper. Authors' colours are kept, and adjusted when they
-  would be unreadable on the current background.
+  **light mode** is paper; **pink mode** is rose paper with plum ink, and
+  little hearts in the bars, the toasts and the breaks between scenes.
+  Authors' colours are kept, and adjusted when they would be unreadable on
+  the current background.
 - The screen is kept awake while you read, and allowed to sleep if you put
   the PSP down for ten minutes.
 

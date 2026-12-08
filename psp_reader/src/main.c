@@ -54,6 +54,8 @@
 
 static const int text_sizes[TEXT_SIZE_COUNT] = {14, 16, 18, 20};
 static const char *const text_size_names[TEXT_SIZE_COUNT] = {"Small", "Medium", "Large", "Extra large"};
+/* the themes, as the scripted run's record of each stop names them */
+static const char *const theme_words[THEME_COUNT] = {"dark", "light", "pink"};
 
 enum {
     SCREEN_LOADING,
@@ -319,7 +321,7 @@ static void describe_screen(const App *a, bool exact, char *out, size_t cap)
         appendf(out, cap, "loading");
         break;
     }
-    appendf(out, cap, ", %s", a->settings.theme == THEME_LIGHT ? "light" : "dark");
+    appendf(out, cap, ", %s", theme_words[CLAMP(a->settings.theme, 0, THEME_COUNT - 1)]);
     if (a->options_open) appendf(out, cap, ", options open");
     if (toast) appendf(out, cap, ", toast \"%s\"", toast);
 }
@@ -356,8 +358,10 @@ static bool apply_fonts(App *a)
     return ok;
 }
 
+/* Any step along the themes, in either direction; after the last comes the first. */
 static void set_theme(App *a, int id)
 {
+    id = (id % THEME_COUNT + THEME_COUNT) % THEME_COUNT;
     a->settings.theme = id;
     a->settings_dirty = true;
     ui_set_theme(id);
@@ -807,7 +811,7 @@ static void handle_options(App *a, const Input *in)
     if (in->repeat & BTN_DOWN) a->options_sel = (a->options_sel + 1) % 3;
     if (dir) {
         switch (a->options_sel) {
-        case 0: set_theme(a, a->settings.theme == THEME_DARK ? THEME_LIGHT : THEME_DARK); break;
+        case 0: set_theme(a, a->settings.theme + dir); break;
         case 1: set_text_size(a, a->settings.text_size + dir); break;
         default: set_family(a, a->settings.family == FAMILY_SERIF ? FAMILY_SANS : FAMILY_SERIF); break;
         }
@@ -822,8 +826,7 @@ static void handle_input(App *a, const Input *in)
         handle_options(a, in);
         return;
     }
-    if (in->pressed & BTN_TRIANGLE)
-        set_theme(a, a->settings.theme == THEME_DARK ? THEME_LIGHT : THEME_DARK);
+    if (in->pressed & BTN_TRIANGLE) set_theme(a, a->settings.theme + 1);
     if (in->pressed & BTN_SELECT) {
         a->options_open = true;
         a->options_sel = 0;
@@ -1158,13 +1161,13 @@ static void draw_options(App *a, Canvas *c)
     int x = (SCREEN_W - w) / 2, y = (SCREEN_H - h) / 2;
     long heap = platform_heap_used();
 
-    values[0] = a->settings.theme == THEME_DARK ? "Dark" : "Light";
+    values[0] = theme.name;
     values[1] = text_size_names[a->settings.text_size];
     values[2] = a->settings.family == FAMILY_SERIF ? "Serif" : "Sans";
 
-    gfx_blend_rect(c, 0, 0, SCREEN_W, SCREEN_H, PIX_HEX(0x000008), 150);
+    gfx_blend_rect(c, 0, 0, SCREEN_W, SCREEN_H, theme.scrim, 150);
     ui_panel(c, x, y, w, h, 12, theme.panel, theme.outline);
-    ui_text(c, FONT_UI_TITLE, x + 16, y + 25, "Display", theme.text);
+    ui_charm(c, ui_text(c, FONT_UI_TITLE, x + 16, y + 25, "Display", theme.text), y + 25);
 
     for (int i = 0; i < 3; i++) {
         int ry = y + 36 + i * 26;

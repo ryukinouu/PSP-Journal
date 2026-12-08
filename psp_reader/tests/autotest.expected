@@ -11,6 +11,7 @@
 10_saved: chapter 1, middle, 16 px, light, toast "Progress saved"
 11_next_chapter_prompt: chapter 1, middle, 16 px, light, toast "Press again for the next chapter"
 12_messages_light: chapter 2, start, 16 px, light
+12a_messages_pink: chapter 2, start, 16 px, pink
 13_messages_dark: chapter 2, start, 16 px, dark
 14_messages_page_two: chapter 2, middle, 16 px, dark
 15_formatting: chapter 3, middle, 16 px, dark
@@ -30,3 +31,6 @@
 29_request_removed: catalog, row 3 of 5 (not requested), 1 requested, dark, toast "Removed from your requests"
 30_browse_with_request: browse, row 2 of 2, 1 requested, dark
 31_library_again: library, row 1 of 1, dark
+32_library_pink: library, row 1 of 1, pink
+33_chapters_pink: chapter list, row 1 of 5, bookmark in chapter 3, pink
+34_reading_pink: chapter 1, start, 16 px, pink

@@ -74,6 +74,10 @@ shot 11_next_chapter_prompt
 tap right
 wait 40
 shot 12_messages_light
+# the theme key goes round: light, pink, dark
+tap triangle
+wait 10
+shot 12a_messages_pink
 tap triangle
 wait 10
 shot 13_messages_dark
@@ -161,4 +165,18 @@ shot 30_browse_with_request
 tap circle
 wait 20
 shot 31_library_again
+
+# the pink theme: the library, the chapter list and a page
+tap triangle
+tap triangle
+wait 10
+shot 32_library_pink
+tap cross
+wait 20
+shot 33_chapters_pink
+tap down
+tap down
+tap cross
+wait 30
+shot 34_reading_pink
 quit

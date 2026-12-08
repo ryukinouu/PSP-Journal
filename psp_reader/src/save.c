@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ui.h"
+
 /*
  * save.dat (32 bytes)                 settings.dat (104 bytes)
  *    0  "AO3S"                           0  "AO3C"
@@ -110,7 +112,7 @@ bool save_write(const char *story_dir, const Bookmark *mark)
 void settings_defaults(Settings *s)
 {
     memset(s, 0, sizeof(*s));
-    s->theme = 0;           /* dark */
+    s->theme = THEME_DARK;
     s->text_size = 1;       /* medium */
     s->family = 0;          /* serif */
 }
@@ -123,7 +125,9 @@ void settings_load(Settings *s, const char *root)
     settings_defaults(s);
     path_join(path, sizeof(path), root, "settings.dat");
     if (!path[0] || !read_record(path, "AO3C", buf, sizeof(buf))) return;
-    s->theme = buf[6] ? 1 : 0;
+    /* 0 was dark and anything else light before there were more themes: a number
+     * from a later build than this one still reads as light */
+    s->theme = buf[6] < THEME_COUNT ? buf[6] : THEME_LIGHT;
     s->text_size = MIN(buf[7], TEXT_SIZE_COUNT - 1);
     s->family = buf[8] ? 1 : 0;
     memcpy(s->last_story, buf + 20, sizeof(s->last_story));
@@ -137,7 +141,7 @@ bool settings_save(const Settings *s, const char *root)
 
     path_join(path, sizeof(path), root, "settings.dat");
     if (!path[0]) return false;
-    buf[6] = (uint8_t)s->theme;
+    buf[6] = (uint8_t)CLAMP(s->theme, 0, THEME_COUNT - 1);
     buf[7] = (uint8_t)s->text_size;
     buf[8] = (uint8_t)s->family;
     memcpy(buf + 20, s->last_story, strlen(s->last_story));

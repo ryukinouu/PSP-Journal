@@ -12,9 +12,14 @@
 #define UI_HEADER_H 26
 #define UI_FOOTER_H 18
 
-enum { THEME_DARK = 0, THEME_LIGHT, THEME_COUNT };
+/* The numbers are what settings.dat holds: new themes go at the end. */
+enum { THEME_DARK = 0, THEME_LIGHT, THEME_PINK, THEME_COUNT };
+
+/* What a theme decorates itself with. */
+enum { MOTIF_NONE = 0, MOTIF_HEARTS };
 
 typedef struct {
+    const char *name;       /* as the options panel shows it */
     pixel_t bg;             /* page */
     pixel_t text;           /* body text */
     pixel_t dim;            /* secondary text */
@@ -28,6 +33,12 @@ typedef struct {
     pixel_t accent;
     pixel_t on_accent;      /* text on top of the accent colour */
     pixel_t quote;          /* blockquote bar */
+    pixel_t scrim;          /* laid over the page, half see-through, behind the options panel */
+    pixel_t toast;          /* a toast, its edge and its text */
+    pixel_t toast_line;
+    pixel_t toast_text;
+    pixel_t charm;          /* the motif's colour */
+    uint8_t motif;          /* MOTIF_* */
 } Theme;
 
 extern Theme theme;
@@ -68,6 +79,18 @@ void ui_select(Canvas *c, int x, int y, int w, int h, int radius);
 int ui_pill(Canvas *c, int right, int baseline, const char *text, pixel_t color, pixel_t line, pixel_t fill);
 /* The app's tile from Raven Suite; `size` is a multiple of 16. */
 void ui_app_tile(Canvas *c, int x, int y, int size);
+/* A hairline across `w`, in the middle of a strip `h` high. */
+void ui_rule(Canvas *c, int x, int y, int w, int h);
+
+/*
+ * The theme's ornament (the pink theme has hearts; the others have none, and
+ * then these draw nothing).  ui_charm puts one after a word that ended at `x`
+ * on `baseline` and returns the x after it, or `x`; ui_charm_width is how much
+ * room that takes.  ui_charm_at centres one on a point, 9 x 8 or 7 x 6 pixels.
+ */
+int ui_charm(Canvas *c, int x, int baseline);
+int ui_charm_width(void);
+void ui_charm_at(Canvas *c, int cx, int cy, bool small, pixel_t color);
 
 /* ---- bars ---------------------------------------------------------------- */
 

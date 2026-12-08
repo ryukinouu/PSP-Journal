@@ -27,7 +27,7 @@ bool save_write(const char *story_dir, const Bookmark *mark);
 #define TEXT_SIZE_COUNT 4
 
 typedef struct {
-    int theme;              /* THEME_DARK / THEME_LIGHT (ui.h) */
+    int theme;              /* THEME_DARK, THEME_LIGHT, ... (ui.h) */
     int text_size;          /* 0 .. TEXT_SIZE_COUNT - 1 */
     int family;             /* FAMILY_SERIF / FAMILY_SANS (fonts.h) */
     char last_story[80];    /* folder name of the story opened last */

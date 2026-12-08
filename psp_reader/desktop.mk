@@ -24,9 +24,9 @@ CFLAGS  ?= -O2 -g
 SDL_CFLAGS := $(shell $(PKG_CONFIG) --cflags sdl2 SDL2_ttf)
 SDL_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2 SDL2_ttf)
 
-# Sources the unit tests need: the layout engine and the catalog reader have
-# no SDL dependency.
-CORE := src/layout.c src/markup.c src/stream.c src/catalog.c src/util.c
+# Sources the unit tests need: the layout engine, the catalog reader and the
+# save files have no SDL dependency.
+CORE := src/layout.c src/markup.c src/stream.c src/catalog.c src/save.c src/util.c
 
 .PHONY: all test shots clean
 all: $(BUILD)/pspjournal
