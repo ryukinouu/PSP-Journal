@@ -1,6 +1,6 @@
 /* Minimal, forgiving UTF-8 decoding. */
-#ifndef AO3_UTF8_H
-#define AO3_UTF8_H
+#ifndef JOURNAL_UTF8_H
+#define JOURNAL_UTF8_H
 
 #include <stdint.h>
 

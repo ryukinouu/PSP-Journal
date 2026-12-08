@@ -2,8 +2,8 @@
  * Look and feel shared by every screen: the colour themes, the header and
  * footer bars, list navigation, progress bars and toasts.
  */
-#ifndef AO3_UI_H
-#define AO3_UI_H
+#ifndef JOURNAL_UI_H
+#define JOURNAL_UI_H
 
 #include "common.h"
 #include "fonts.h"
@@ -20,8 +20,11 @@ typedef struct {
     pixel_t dim;            /* secondary text */
     pixel_t faint;          /* tracks, disabled things */
     pixel_t rule;           /* hairlines */
-    pixel_t bar;            /* header / footer / panel background */
-    pixel_t select;         /* highlighted list row */
+    pixel_t outline;        /* the edge of pills, keys and panels */
+    pixel_t bar;            /* header / footer */
+    pixel_t panel;          /* something raised above the page: the options panel */
+    pixel_t select;         /* highlighted list row ... */
+    pixel_t select_line;    /* ... and its edge */
     pixel_t accent;
     pixel_t on_accent;      /* text on top of the accent colour */
     pixel_t quote;          /* blockquote bar */
@@ -55,6 +58,17 @@ void ui_format_count(int n, char *out, size_t cap);
 /* "14:02   87%" (clock, battery); the battery part is left out when unknown. */
 void ui_status(char *out, size_t cap);
 
+/* ---- shapes -------------------------------------------------------------- */
+
+/* A rounded box with a one-pixel edge. */
+void ui_panel(Canvas *c, int x, int y, int w, int h, int radius, pixel_t fill, pixel_t line);
+/* The highlight behind the selected row of a list. */
+void ui_select(Canvas *c, int x, int y, int w, int h, int radius);
+/* A word in a pill, ending at `right`; returns where it starts.  `fill` is what it sits on. */
+int ui_pill(Canvas *c, int right, int baseline, const char *text, pixel_t color, pixel_t line, pixel_t fill);
+/* The app's tile from Raven Suite; `size` is a multiple of 16. */
+void ui_app_tile(Canvas *c, int x, int y, int size);
+
 /* ---- bars ---------------------------------------------------------------- */
 
 typedef struct {
@@ -64,6 +78,8 @@ typedef struct {
 
 /* Title bar with the clock and battery on the right. */
 void ui_header(Canvas *c, const char *title, const char *detail);
+/* The same for the first screen: the app's tile and name. */
+void ui_header_home(Canvas *c, const char *detail);
 /* Button legend along the bottom edge. */
 void ui_footer(Canvas *c, const Hint *hints, int count);
 /* The legend alone, from x on a line of your own; returns the x after it. */

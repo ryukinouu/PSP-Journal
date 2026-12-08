@@ -1,7 +1,7 @@
 """The local story library and getting stories onto a PSP.
 
 A "library" is just a folder of story folders (``output/`` by default).  The
-PSP reader looks for the same folders in ``ms0:/PSP/GAME/AO3Reader/books/``,
+PSP reader looks for the same folders in ``ms0:/PSP/GAME/PSPJournal/books/``,
 so sending a story to the PSP is a copy - with two rules:
 
 * ``save.dat`` (the reading position) belongs to the PSP and is never
@@ -36,9 +36,13 @@ __all__ = ["Story", "list_stories", "find_memory_sticks", "resolve_books_dir",
            "download_reader", "downloaded_reader", "ReaderDownloadError",
            "Request", "read_requests", "write_requests", "remove_request",
            "send_catalog", "send_catalogs", "delete_catalog",
-           "APP_FOLDER", "READER_URL", "REQUESTS_FILE"]
+           "APP_FOLDER", "OLD_APP_FOLDER", "READER_URL", "REQUESTS_FILE"]
 
-APP_FOLDER = "AO3Reader"
+APP_FOLDER = "PSPJournal"
+# The reader's folder when the project was AO3-PSP.  A memory stick that has
+# one keeps it: the stories, bookmarks and requests in it stay where they are,
+# and the reader works from whichever folder its EBOOT.PBP is in.
+OLD_APP_FOLDER = "AO3Reader"
 SAVE_FILE = "save.dat"
 REQUESTS_FILE = "requests.txt"
 
@@ -140,24 +144,36 @@ def find_memory_sticks() -> list[Path]:
     return sticks
 
 
+def _app_dir(game: Path) -> Path:
+    """The reader's folder in ``PSP/GAME``: the old one if that is what is there."""
+    try:
+        if (game / OLD_APP_FOLDER).is_dir() and not (game / APP_FOLDER).exists():
+            return game / OLD_APP_FOLDER
+    except OSError:
+        pass
+    return game / APP_FOLDER
+
+
 def resolve_books_dir(selected: Path) -> Path:
     """Turn whatever folder the user pointed at into the reader's books folder.
 
     Accepts the memory stick root, its ``PSP`` folder, ``PSP/GAME``, the
-    ``AO3Reader`` folder, or the ``books`` folder itself (this also works for
-    PPSSPP's ``memstick`` directory).
+    ``PSPJournal`` folder, or the ``books`` folder itself (this also works for
+    PPSSPP's ``memstick`` directory).  A stick set up when the project was
+    AO3-PSP has an ``AO3Reader`` folder instead, which is used as it is.
     """
     selected = Path(selected)
     name = selected.name.lower()
-    if name == "books" and selected.parent.name.lower() == APP_FOLDER.lower():
+    app_folders = (APP_FOLDER.lower(), OLD_APP_FOLDER.lower())
+    if name == "books" and selected.parent.name.lower() in app_folders:
         return selected
-    if name == APP_FOLDER.lower():
+    if name in app_folders:
         return selected / "books"
     if name == "game" and selected.parent.name.lower() == "psp":
-        return selected / APP_FOLDER / "books"
+        return _app_dir(selected) / "books"
     if name == "psp":
-        return selected / "GAME" / APP_FOLDER / "books"
-    return selected / "PSP" / "GAME" / APP_FOLDER / "books"
+        return _app_dir(selected / "GAME") / "books"
+    return _app_dir(selected / "PSP" / "GAME") / "books"
 
 
 # ---------------------------------------------------------------------------
@@ -325,7 +341,7 @@ def _http_get(url: str) -> bytes:
     from . import __version__
 
     try:
-        response = requests.get(url, headers={"User-Agent": f"AO3-PSP/{__version__}"}, timeout=60)
+        response = requests.get(url, headers={"User-Agent": f"PSP-Journal/{__version__}"}, timeout=60)
     except requests.RequestException as exc:
         raise ReaderDownloadError("no connection to the download site") from exc
     if response.status_code != 200:
@@ -361,7 +377,7 @@ def download_reader(project_root: Path, get: Callable[[str], bytes] = _http_get,
 
 
 def install_reader(eboot: Path, books_dir: Path) -> Path:
-    """Copy the reader app next to the books folder (``.../AO3Reader/EBOOT.PBP``)."""
+    """Copy the reader app next to the books folder (``.../PSPJournal/EBOOT.PBP``)."""
     app_dir = Path(books_dir).parent
     app_dir.mkdir(parents=True, exist_ok=True)
     Path(books_dir).mkdir(exist_ok=True)

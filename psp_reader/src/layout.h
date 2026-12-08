@@ -13,8 +13,8 @@
  * This module has no dependency on SDL or the PSP; glyph widths come in
  * through a callback, which keeps it unit-testable on any machine.
  */
-#ifndef AO3_LAYOUT_H
-#define AO3_LAYOUT_H
+#ifndef JOURNAL_LAYOUT_H
+#define JOURNAL_LAYOUT_H
 
 #include "common.h"
 #include "markup.h"

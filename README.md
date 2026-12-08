@@ -1,9 +1,14 @@
-# AO3-PSP
+# PSP-Journal
 
-[![CI](https://github.com/ryukinouu/AO3PSP/actions/workflows/ci.yml/badge.svg)](https://github.com/ryukinouu/AO3PSP/actions/workflows/ci.yml)
+[![CI](https://github.com/ryukinouu/PSP-Journal/actions/workflows/ci.yml/badge.svg)](https://github.com/ryukinouu/PSP-Journal/actions/workflows/ci.yml)
 
 Read stories from [Archive of Our Own](https://archiveofourown.org) offline on a
-PlayStation Portable.
+PlayStation Portable. PSP-Journal is **Read** in
+[Raven Suite](https://mahirhassan.ca/raven-suite/), and wears its look.
+
+It was called AO3-PSP until December 2026. Nothing has to be moved: a library
+in `Documents\AO3 Stories` and a Memory Stick with a `PSP/GAME/AO3Reader`
+folder keep being used as they are, and the preferences are carried over.
 
 The project has two halves that meet at a small, documented file format:
 
@@ -34,7 +39,7 @@ The project has two halves that meet at a small, documented file format:
 ## Quick start
 
 **1. The downloader.** On Windows, download
-[AO3-PSP.exe](https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/AO3-PSP.exe)
+[PSP-Journal.exe](https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/PSP-Journal.exe)
 and run it. There is nothing to install, Python included. The file is not
 code-signed, so the first time Windows asks whether you are sure: **More
 info → Run anyway**.
@@ -45,7 +50,7 @@ On macOS and Linux, or to run from the source, you need Python 3.10+:
 python -m venv .venv
 .venv/Scripts/activate            # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
-python fetch_ao3.py               # opens the app
+python psp_journal.py               # opens the app
 ```
 
 **2. The reader.** Connect the PSP in USB mode (or pick an emulator's memory
@@ -63,13 +68,13 @@ an unsigned `EBOOT.PBP`.
 ## The downloader
 
 ```sh
-python fetch_ao3.py                         # the app
-python fetch_ao3.py LINK [LINK ...]         # or straight from the command line
-python fetch_ao3.py --help
+python psp_journal.py                         # the app
+python psp_journal.py LINK [LINK ...]         # or straight from the command line
+python psp_journal.py --help
 ```
 
-`AO3-PSP.exe` is the same program and takes the same arguments. Two things
-differ. It keeps its library in `Documents\AO3 Stories` rather than
+`PSP-Journal.exe` is the same program and takes the same arguments. Two things
+differ. It keeps its library in `Documents\PSP-Journal` rather than
 `output/`, since it has no source folder to keep it in (**Change…** in the
 app, or `-o`, picks another place). And being a windowed program it does not
 hold on to a terminal: it prints there, but the prompt comes back first.
@@ -170,8 +175,8 @@ twenty works, and the pages of one listing add up to one catalog.
 From the command line:
 
 ```sh
-python fetch_ao3.py "https://archiveofourown.org/tags/Fluff/works" --pages 2 --send-to E:/
-python fetch_ao3.py --requests --send-to E:/      # download what was asked for on the PSP
+python psp_journal.py "https://archiveofourown.org/tags/Fluff/works" --pages 2 --send-to E:/
+python psp_journal.py --requests --send-to E:/      # download what was asked for on the PSP
 ```
 
 ## The reader
@@ -210,9 +215,9 @@ story is a short original one that ships with the tests.
   bubble or short note moves to the next page instead of being cut in half,
   and a heading is never left alone at the bottom. L always takes you back
   to exactly the page R came from.
-- **Dark mode** is true black with off-white text; **light mode** is a warm
-  paper colour. Authors' colours are kept, and adjusted when they would be
-  unreadable on the current background.
+- **Dark mode** is Raven Suite's ink, blue-black with soft white text;
+  **light mode** is paper. Authors' colours are kept, and adjusted when they
+  would be unreadable on the current background.
 - The screen is kept awake while you read, and allowed to sleep if you put
   the PSP down for ten minutes.
 
@@ -245,7 +250,7 @@ requests are saved the moment you make them.
 ms0:/                              (the Memory Stick)
 └── PSP/
     └── GAME/
-        └── AO3Reader/
+        └── PSPJournal/
             ├── EBOOT.PBP          the reader; fonts are built in
             ├── settings.dat       created by the reader (theme, text size)
             ├── requests.txt       created by the reader (stories you asked for)
@@ -263,18 +268,22 @@ ms0:/                              (the Memory Stick)
                 └── Works_in_Fluff.txt
 ```
 
-By hand: create `PSP/GAME/AO3Reader/`, copy `EBOOT.PBP` into it, and copy
-story folders from `output/` into `PSP/GAME/AO3Reader/books/` and catalogs
-from `output/catalog/` into `PSP/GAME/AO3Reader/catalog/`. The downloader's
+By hand: create `PSP/GAME/PSPJournal/`, copy `EBOOT.PBP` into it, and copy
+story folders from `output/` into `PSP/GAME/PSPJournal/books/` and catalogs
+from `output/catalog/` into `PSP/GAME/PSPJournal/catalog/`. The downloader's
 **Send to PSP** buttons do exactly this, and never overwrite a `save.dat`.
 
-The reader appears under **Game → Memory Stick** as *AO3 Reader*.
+The reader appears under **Game → Memory Stick** as *PSP-Journal*. It works
+from whichever folder its `EBOOT.PBP` is in, so a Memory Stick that has
+`PSP/GAME/AO3Reader/` from before the project was renamed keeps that folder:
+the downloader goes on sending there, and **Install reader app** updates the
+reader in it.
 
 ### Trying it in an emulator
 
 [PPSSPP](https://www.ppsspp.org) works the same way. Point the downloader's
 PSP target at PPSSPP's `memstick` folder, install and send as above, then
-open `memstick/PSP/GAME/AO3Reader/EBOOT.PBP` from PPSSPP.
+open `memstick/PSP/GAME/PSPJournal/EBOOT.PBP` from PPSSPP.
 
 ## Building the reader
 
@@ -289,15 +298,15 @@ docker run --rm -v "$PWD":/src -w /src/psp_reader pspdev/pspdev make
 (In PowerShell, write `${PWD}` instead of `"$PWD"`.)
 
 The result is `psp_reader/EBOOT.PBP`. `make dist` additionally lays out
-`dist/AO3Reader/` ready to copy to `PSP/GAME/`, and `make clean` removes the
+`dist/PSPJournal/` ready to copy to `PSP/GAME/`, and `make clean` removes the
 build products.
 
 Every push is also built by GitHub Actions. When the tests and the builds
 pass on `main`, the workflow replaces the
 [latest build](https://github.com/ryukinouu/raven-suite-releases/releases/tag/read-latest)
-release with the new `EBOOT.PBP` and `AO3-PSP.exe`, so those downloads are
+release with the new `EBOOT.PBP` and `PSP-Journal.exe`, so those downloads are
 always the current code. That release lives in the public
-`raven-suite-releases` repository, where Raven Suite installs AO3-PSP from; the
+`raven-suite-releases` repository, where Raven Suite installs PSP-Journal from; the
 workflow writes to it with the `RELEASES_TOKEN` secret.
 
 ## How it works
@@ -306,17 +315,19 @@ workflow writes to it with the `RELEASES_TOKEN` secret.
  archiveofourown.org                                   PSP
         │                                               ▲
         ▼                                               │ USB / Memory Stick
-  ao3psp.fetch ──► ao3psp.ao3 ──► ao3psp.convert ──► ao3psp.bundle ──► books/<story>/
+  fetch ─────────► ao3 ─────────► convert ──────────► bundle ─────────► books/<story>/
   polite HTTP      parse the      HTML + work-skin     meta.txt, about.txt,
                    work page      CSS → markup         chNN.txt
                                        ▲
-                                  ao3psp.css, ao3psp.textnorm
+                                  css, textnorm
 
-  ao3psp.fetch ──► ao3psp.catalog ─────────────────────────────────► catalog/<listing>.txt
+  fetch ─────────► catalog ────────────────────────────────────────► catalog/<listing>.txt
   a listing's      the blurbs on its pages → one file
   pages
-                   ao3psp.library ◄───────────────────────────────── requests.txt
+                   library ◄──────────────────────────────────────── requests.txt
                    downloads what was asked for, as above
+
+  (the names are modules of the pspjournal package)
 ```
 
 The file formats in the middle are specified in
@@ -425,7 +436,7 @@ python -m pytest tests                       # downloader: parser, CSS engine, c
 cd psp_reader
 make -f desktop.mk test                      # reader: unit tests (layout engine, catalogs, requests)
 make -f desktop.mk                           # reader as a desktop program
-build/desktop/ao3reader path/to/AO3Reader    # folder that contains books/
+build/desktop/pspjournal path/to/PSPJournal    # folder that contains books/
 make -f desktop.mk shots                     # end-to-end test: scripted run, checked; saves screenshots
 ```
 
@@ -443,7 +454,7 @@ that CI released, which needs no toolchain on your machine.
 The downloader's executable is made with [PyInstaller](https://pyinstaller.org):
 
 ```sh
-pyinstaller fetch_ao3.spec                   # -> dist/AO3-PSP.exe
+pyinstaller psp_journal.spec                   # -> dist/PSP-Journal.exe
 ```
 
 PyInstaller packages for the system it runs on, so this gives a Windows
@@ -455,9 +466,9 @@ or a library left out) only shows when the result is run.
 Repository layout:
 
 ```
-fetch_ao3.py          entry point of the downloader
-fetch_ao3.spec        how the downloader is packaged as AO3-PSP.exe
-ao3psp/               downloader package (fetch, parse, CSS, convert, bundle, catalogs, GUI)
+psp_journal.py          entry point of the downloader
+psp_journal.spec        how the downloader is packaged as PSP-Journal.exe
+pspjournal/               downloader package (fetch, parse, CSS, convert, bundle, catalogs, GUI)
 tests/                pytest suite and HTML fixtures
 psp_reader/
   Makefile            PSP build
@@ -471,12 +482,12 @@ docs/FORMAT.md        the file formats: story folders, catalogs, requests
 
 `tools/build_fonts.py` regenerates the embedded fonts from their upstream
 releases (instancing, subsetting, renaming) together with
-`ao3psp/font_coverage.py`, the table that tells the downloader what the
+`pspjournal/font_coverage.py`, the table that tells the downloader what the
 reader can draw.
 
 ## Fonts and licences
 
-AO3-PSP itself (the downloader, the reader, the tools, the tests and the
+PSP-Journal itself (the downloader, the reader, the tools, the tests and the
 artwork) is released under the [GPL-3.0-or-later licence](LICENSE). The fonts are other
 people's work and keep their own licences.
 
@@ -494,5 +505,5 @@ licences ask of modified versions. The licence texts are in
 
 Built with [SDL2](https://www.libsdl.org), SDL2_ttf, FreeType and the
 [pspdev](https://pspdev.github.io) toolchain; the downloader uses Requests,
-Beautiful Soup and CustomTkinter. `AO3-PSP.exe` contains Python, Tcl/Tk and
+Beautiful Soup and CustomTkinter. `PSP-Journal.exe` contains Python, Tcl/Tk and
 those libraries, each under its own licence.

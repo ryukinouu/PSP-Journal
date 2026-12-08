@@ -7,7 +7,7 @@ total: 47
 
 {work=4000000001}
 title: The Keeper of Harrow Point
-author: AO3 Reader sample
+author: PSP-Journal sample
 fandom: Original Work
 words: 1018
 chapters: 3/3
@@ -15,7 +15,7 @@ kudos: 128
 
 {h1}{center}The Keeper of Harrow Point
 
-{center}by AO3 Reader sample
+{center}by PSP-Journal sample
 
 {center}{dim}{sm}Original Work  ·  1,018 words  ·  3 chapters  ·  Complete
 

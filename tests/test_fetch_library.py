@@ -2,13 +2,13 @@ import pytest
 
 from conftest import FakeResponse, make_fetcher
 
-from ao3psp.ao3 import AdultContentError, RestrictedWorkError, WorkNotFoundError, parse_work
-from ao3psp.bundle import BundleOptions, write_bundle
-from ao3psp.fetch import BlockedError, BusyError, CancelledError
-from ao3psp.library import (ReaderDownloadError, delete_story, download_reader, downloaded_reader,
+from pspjournal.ao3 import AdultContentError, RestrictedWorkError, WorkNotFoundError, parse_work
+from pspjournal.bundle import BundleOptions, write_bundle
+from pspjournal.fetch import BlockedError, BusyError, CancelledError
+from pspjournal.library import (ReaderDownloadError, delete_story, download_reader, downloaded_reader,
                             find_eboot, install_reader, list_stories,
                             resolve_books_dir, send_to_psp)
-from ao3psp.pipeline import Job, parse_inputs, run_job
+from pspjournal.pipeline import Job, parse_inputs, run_job
 
 
 def test_fetcher_identifies_itself_as_a_bot():
@@ -112,10 +112,30 @@ def test_run_job_over_the_network(tmp_path, fixture_html):
 # -- library -----------------------------------------------------------------
 
 def test_resolve_books_dir(tmp_path):
-    want = tmp_path / "PSP" / "GAME" / "AO3Reader" / "books"
+    want = tmp_path / "PSP" / "GAME" / "PSPJournal" / "books"
     for start in (tmp_path, tmp_path / "PSP", tmp_path / "PSP" / "GAME",
-                  tmp_path / "PSP" / "GAME" / "AO3Reader", want):
+                  tmp_path / "PSP" / "GAME" / "PSPJournal", want):
         assert resolve_books_dir(start) == want
+
+
+def test_a_stick_from_before_the_rename_keeps_its_folder(tmp_path):
+    # the project was AO3-PSP, and its folder on the stick AO3Reader: stories and the
+    # places kept in them are there, so that folder goes on being used
+    game = tmp_path / "PSP" / "GAME"
+    old = game / "AO3Reader" / "books"
+    old.mkdir(parents=True)
+    for start in (tmp_path, tmp_path / "PSP", game, game / "AO3Reader", old):
+        assert resolve_books_dir(start) == old
+    # the reader is installed where the stories are
+    eboot = tmp_path / "EBOOT.PBP"
+    eboot.write_bytes(b"\0PBP")
+    assert install_reader(eboot, resolve_books_dir(tmp_path)) == game / "AO3Reader" / "EBOOT.PBP"
+    # once there is a folder under the new name, that is the one
+    new = game / "PSPJournal" / "books"
+    new.mkdir(parents=True)
+    for start in (tmp_path, tmp_path / "PSP", game, game / "PSPJournal", new):
+        assert resolve_books_dir(start) == new
+    assert resolve_books_dir(game / "AO3Reader") == old         # still, when pointed at
 
 
 def test_library_listing_and_send(fixture_html, tmp_path):

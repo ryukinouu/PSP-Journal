@@ -7,7 +7,6 @@ __pycache__/
 
 # Downloaded stories and local app state
 /output/
-/ao3psp_settings.json
 
 # Upstream font downloads (the built subsets in psp_reader/assets/fonts are committed)
 /tools/.font_cache/

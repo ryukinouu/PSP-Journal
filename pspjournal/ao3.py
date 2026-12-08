@@ -5,7 +5,7 @@ Two kinds of HTML are accepted and produce the same :class:`Work`:
 * a work page from the site (``/works/<id>?view_full_work=true``)
 * a file saved with AO3's own **Download -> HTML** button
 
-Nothing here touches the network; see :mod:`ao3psp.fetch` for that.
+Nothing here touches the network; see :mod:`pspjournal.fetch` for that.
 """
 
 from __future__ import annotations

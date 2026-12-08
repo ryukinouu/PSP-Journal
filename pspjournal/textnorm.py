@@ -3,7 +3,7 @@
 The PSP reader draws text with a fixed set of embedded fonts.  Anything those
 fonts cannot draw would show up as a blank box, so every character leaving the
 downloader is checked against the generated coverage table
-(:mod:`ao3psp.font_coverage`) and, when it is not drawable, replaced by the
+(:mod:`pspjournal.font_coverage`) and, when it is not drawable, replaced by the
 closest thing that is:
 
     1. canonical clean-up   exotic spaces, invisible controls, dash and quote

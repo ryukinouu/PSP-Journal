@@ -498,7 +498,7 @@ bool reader_animate(Reader *r)
 /* Near-black or near-white, whichever reads on `bg`. */
 static pixel_t contrast_for(pixel_t bg)
 {
-    return gfx_luma(bg) >= 128 ? PIX_HEX(0x1E1B17) : PIX_HEX(0xECE8E0);
+    return gfx_luma(bg) >= 128 ? PIX_HEX(0x1B1D25) : PIX_HEX(0xE6E9F1);
 }
 
 /* Colour to draw text in, given the formatting in effect.  Authors pick

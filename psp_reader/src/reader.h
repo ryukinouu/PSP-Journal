@@ -6,8 +6,8 @@
  * page at rest shows whole lines only; `scroll` chases it over a few frames,
  * which is what makes line and page turns glide instead of jump.
  */
-#ifndef AO3_READER_H
-#define AO3_READER_H
+#ifndef JOURNAL_READER_H
+#define JOURNAL_READER_H
 
 #include "common.h"
 #include "gfx.h"

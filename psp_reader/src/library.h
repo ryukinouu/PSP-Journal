@@ -12,8 +12,8 @@
  * A folder without meta.txt still works: every .txt file in it is listed as
  * a chapter, in name order, so plain text files can be dropped in by hand.
  */
-#ifndef AO3_LIBRARY_H
-#define AO3_LIBRARY_H
+#ifndef JOURNAL_LIBRARY_H
+#define JOURNAL_LIBRARY_H
 
 #include "common.h"
 #include "save.h"

@@ -1,5 +1,5 @@
 /*
- * AO3 Reader for PSP - shared definitions.
+ * PSP-Journal for PSP - shared definitions.
  *
  * Source layout
  *   platform.c  the only file that talks to the PSP firmware (pad, power, clock)
@@ -15,14 +15,14 @@
  *   reader.c    the reading view
  *   main.c      application state machine, autotest script runner
  */
-#ifndef AO3_COMMON_H
-#define AO3_COMMON_H
+#ifndef JOURNAL_COMMON_H
+#define JOURNAL_COMMON_H
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#define APP_NAME    "AO3 Reader"
+#define APP_NAME    "PSP-Journal"
 #define APP_VERSION "1.0.0"
 
 #define SCREEN_W 480

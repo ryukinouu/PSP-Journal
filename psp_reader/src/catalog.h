@@ -11,8 +11,8 @@
  * file once and keeps the list in memory; a work's page is never loaded, the
  * reading view shows that part of the file where it lies.
  */
-#ifndef AO3_CATALOG_H
-#define AO3_CATALOG_H
+#ifndef JOURNAL_CATALOG_H
+#define JOURNAL_CATALOG_H
 
 #include "common.h"
 

@@ -4,8 +4,8 @@
  * app's files are.  The rest of the code is plain C + SDL2 and runs
  * unchanged on both, which is what makes the reader testable off-device.
  */
-#ifndef AO3_PLATFORM_H
-#define AO3_PLATFORM_H
+#ifndef JOURNAL_PLATFORM_H
+#define JOURNAL_PLATFORM_H
 
 #include "common.h"
 
@@ -47,7 +47,7 @@ void platform_init(int argc, char **argv);
 void platform_exit(void);
 
 /* Folder the app lives in, with a trailing slash:
- * "ms0:/PSP/GAME/AO3Reader/" on a memory stick. */
+ * "ms0:/PSP/GAME/PSPJournal/" on a memory stick. */
 const char *platform_root(void);
 
 /* The user chose "quit" from the HOME menu. */

@@ -95,7 +95,7 @@ const char *platform_root(void)
  * confirmed; ours raises a flag, so the main loop can save the reading
  * position first.
  */
-PSP_MODULE_INFO("AO3Reader", PSP_MODULE_USER, 1, 0);
+PSP_MODULE_INFO("PSPJournal", PSP_MODULE_USER, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 PSP_MAIN_THREAD_STACK_SIZE_KB(256);
 /* Take the user memory there is, minus 2 MB left to the system for thread
@@ -148,7 +148,7 @@ void platform_init(int argc, char **argv)
 
     /* argv[0] is the path of EBOOT.PBP: ms0:/... on a memory stick, ef0:/...
      * on a PSP Go's internal storage. */
-    str_copy(root_dir, sizeof(root_dir), "ms0:/PSP/GAME/AO3Reader/");
+    str_copy(root_dir, sizeof(root_dir), "ms0:/PSP/GAME/PSPJournal/");
     slash = (argc > 0 && argv && argv[0]) ? strrchr(argv[0], '/') : NULL;
     if (slash && (size_t)(slash - argv[0]) + 2 <= sizeof(root_dir)) {
         size_t n = (size_t)(slash - argv[0]) + 1;
@@ -265,7 +265,7 @@ void platform_fatal(const char *message)
 
 void platform_init(int argc, char **argv)
 {
-    /* optional argument: the AO3Reader folder to use instead of the
+    /* optional argument: the PSPJournal folder to use instead of the
      * current directory */
     root_dir[0] = '\0';
     if (argc > 1 && argv[1][0]) {

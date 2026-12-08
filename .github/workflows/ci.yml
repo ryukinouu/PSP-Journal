@@ -25,18 +25,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
-      - name: Build AO3-PSP.exe
-        run: pyinstaller --noconfirm fetch_ao3.spec
+      - name: Build PSP-Journal.exe
+        run: pyinstaller --noconfirm psp_journal.spec
       # the packaged program has to open its window, convert a story and
       # make a catalog unaided
       - name: Try the packaged program
         shell: bash
         run: |
           set -o pipefail
-          dist/AO3-PSP.exe --self-test 2>&1 | tee try.log
-          dist/AO3-PSP.exe tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
+          dist/PSP-Journal.exe --self-test 2>&1 | tee try.log
+          dist/PSP-Journal.exe tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
           test -f converted/The_Lighthouse_Letters/ch01.txt
-          dist/AO3-PSP.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          dist/PSP-Journal.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
           test -f converted/catalog/Works_in_Lighthouses.txt
       - name: Why the packaged program failed
         if: failure()
@@ -45,8 +45,8 @@ jobs:
           test -f try.log && tail -n 9 try.log | sed 's/^/::error::/' || true
       - uses: actions/upload-artifact@v4
         with:
-          name: AO3-PSP-windows
-          path: dist/AO3-PSP.exe
+          name: PSP-Journal-windows
+          path: dist/PSP-Journal.exe
 
   reader-desktop:
     name: Reader (unit tests + headless run)
@@ -92,13 +92,13 @@ jobs:
             | sed 's/^/::error::/' || true
       - uses: actions/upload-artifact@v4
         with:
-          name: AO3Reader
-          path: dist/AO3Reader/
+          name: PSPJournal
+          path: dist/PSPJournal/
 
   # Once everything above has passed on main: replace the "read-latest"
   # pre-release in the public raven-suite-releases repository with this build,
   # so the reader and the downloader can be had without building them (this
-  # repository is private). Raven Suite installs and updates AO3-PSP from there,
+  # repository is private). Raven Suite installs and updates PSP-Journal from there,
   # and the downloader's Install reader app button fetches EBOOT.PBP from there.
   #
   # Needs the secret RELEASES_TOKEN: a fine-grained token with Contents: read and
@@ -116,15 +116,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: AO3Reader
-          path: AO3Reader
+          name: PSPJournal
+          path: PSPJournal
       - uses: actions/download-artifact@v4
         with:
-          name: AO3-PSP-windows
+          name: PSP-Journal-windows
       - name: Package the Memory Stick folder
         run: |
-          mkdir -p AO3Reader/books AO3Reader/catalog
-          zip -r AO3Reader.zip AO3Reader
+          mkdir -p PSPJournal/books PSPJournal/catalog
+          zip -r PSPJournal.zip PSPJournal
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -136,6 +136,6 @@ jobs:
           fi
           # the tag lives in the releases repository, on its own main branch
           gh release delete read-latest --yes --cleanup-tag || true
-          gh release create read-latest AO3-PSP.exe AO3Reader.zip AO3Reader/EBOOT.PBP \
-            --prerelease --title "AO3-PSP latest build" \
-            --notes "Built automatically from commit $GITHUB_SHA after all tests passed. AO3-PSP.exe is the downloader for Windows; it needs no Python, and its Install reader app button puts the reader on the PSP for you. To do that by hand, unzip AO3Reader.zip into PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing PSP/GAME/AO3Reader/ folder)."
+          gh release create read-latest PSP-Journal.exe PSPJournal.zip PSPJournal/EBOOT.PBP \
+            --prerelease --title "PSP-Journal latest build" \
+            --notes "Built automatically from commit $GITHUB_SHA after all tests passed. PSP-Journal.exe is the downloader for Windows; it needs no Python, and its Install reader app button puts the reader on the PSP for you. To do that by hand, unzip PSPJournal.zip into PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing PSP/GAME/PSPJournal/ folder)."

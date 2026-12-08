@@ -65,7 +65,7 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
     """Download (or read) one work and write its story folder - or, for a
     listing, read up to ``pages`` pages of it and write a catalog.
 
-    Raises :class:`ao3psp.ao3.AO3Error` with a message fit to show the user.
+    Raises :class:`pspjournal.ao3.AO3Error` with a message fit to show the user.
     """
     say = on_status or (lambda msg: None)
     if job.error:

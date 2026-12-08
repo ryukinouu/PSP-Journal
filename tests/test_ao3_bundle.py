@@ -2,9 +2,9 @@ import re
 
 import pytest
 
-from ao3psp.ao3 import (AdultContentError, NotAWorkError, extract_work_id, is_series_link,
+from pspjournal.ao3 import (AdultContentError, NotAWorkError, extract_work_id, is_series_link,
                         parse_work, work_url)
-from ao3psp.bundle import BundleOptions, read_meta, write_bundle
+from pspjournal.bundle import BundleOptions, read_meta, write_bundle
 
 
 # -- links -------------------------------------------------------------------

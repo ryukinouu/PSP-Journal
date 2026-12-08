@@ -8,7 +8,7 @@ finish, and collects the screenshots it took as PNG files.
 With the default story and script this is the standard tour, the one CI plays
 on the desktop build: the sample story and the sample catalogs, checked
 against tests/autotest.expected and tests/requests.expected.  It runs in a
-folder of its own on the memory stick (PSP/GAME/AO3ReaderTest), which is
+folder of its own on the memory stick (PSP/GAME/PSPJournalTest), which is
 removed afterwards, so the stories, bookmarks and requests you have in PPSSPP
 are neither in its way nor touched.
 
@@ -17,7 +17,7 @@ are neither in its way nor touched.
     python tools/run_in_ppsspp.py --ppsspp ... --story output/Some_Story --script my_script.txt
     python tools/run_in_ppsspp.py --convert-only psp_reader/build/shots/shots   # just BMP -> PNG
 
-With --story or --script the run uses the real folder (PSP/GAME/AO3Reader).
+With --story or --script the run uses the real folder (PSP/GAME/PSPJournal).
 The autotest script is removed from it afterwards, so starting the reader by
 hand in PPSSPP gives you the normal, interactive app.
 """
@@ -34,8 +34,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from ao3psp.catalog import CATALOG_FOLDER  # noqa: E402
-from ao3psp.library import (APP_FOLDER, ReaderDownloadError, download_reader,  # noqa: E402
+from pspjournal.catalog import CATALOG_FOLDER  # noqa: E402
+from pspjournal.library import (APP_FOLDER, ReaderDownloadError, download_reader,  # noqa: E402
+                                resolve_books_dir,
                             downloaded_reader, find_eboot)
 
 EXECUTABLES = ("PPSSPPWindows64.exe", "PPSSPPWindows.exe", "PPSSPPSDL", "ppsspp")
@@ -160,7 +161,9 @@ def main() -> int:
         raise SystemExit("EBOOT.PBP not found: build the reader first (see README), or pass --download.")
     exe = find_executable(args.ppsspp)
     standard = args.story.resolve() == SAMPLE_STORY.resolve() and args.script.resolve() == TOUR.resolve()
-    app_dir = args.ppsspp / "memstick" / "PSP" / "GAME" / (TEST_FOLDER if standard else APP_FOLDER)
+    game = args.ppsspp / "memstick" / "PSP" / "GAME"
+    # (a memory stick from the AO3-PSP days keeps its AO3Reader folder: see resolve_books_dir)
+    app_dir = game / TEST_FOLDER if standard else resolve_books_dir(game).parent
     install(app_dir, eboot, args.story, args.script, fresh=standard)
     print(f"installed {eboot.relative_to(ROOT)} and {args.story.name} into {app_dir}")
 

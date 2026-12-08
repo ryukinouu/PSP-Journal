@@ -54,7 +54,7 @@ class FakeClock:
 
 
 def make_fetcher(responses, **kw):
-    from ao3psp.fetch import Fetcher
+    from pspjournal.fetch import Fetcher
 
     clock = FakeClock()
     cancel = threading.Event()

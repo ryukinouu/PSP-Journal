@@ -1,8 +1,8 @@
 from bs4 import BeautifulSoup
 
-from ao3psp.convert import BlockStyle, Converter, render_blocks
-from ao3psp.css import StyleSheet
-from ao3psp.textnorm import NBSP
+from pspjournal.convert import BlockStyle, Converter, render_blocks
+from pspjournal.css import StyleSheet
+from pspjournal.textnorm import NBSP
 
 IMESSAGE = """
 #workskin .messagebody { background-color: #FFFFFF; display: table; padding: 15px; }

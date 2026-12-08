@@ -1,6 +1,6 @@
 from bs4 import BeautifulSoup
 
-from ao3psp.css import StyleSheet, parse_color, parse_content, parse_length, to_hex
+from pspjournal.css import StyleSheet, parse_color, parse_content, parse_length, to_hex
 
 
 def el(html, selector=None):

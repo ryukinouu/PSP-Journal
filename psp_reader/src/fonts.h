@@ -12,8 +12,8 @@
  *   - the set of sizes/styles a page needs (regular, bold, italic, small,
  *     mono, headings) plus a separate UI face for menus.
  */
-#ifndef AO3_FONTS_H
-#define AO3_FONTS_H
+#ifndef JOURNAL_FONTS_H
+#define JOURNAL_FONTS_H
 
 #include "common.h"
 #include "gfx.h"

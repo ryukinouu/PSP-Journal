@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Developer helper: open the desktop app, take a picture of its window, and quit.
 
-    python tools/gui_screenshot.py out.png [--dark] [--library DIR] [--folder-label TEXT]
+    python tools/gui_screenshot.py out.png [--library DIR] [--folder-label TEXT]
                                            [--psp DIR] [--psp-label TEXT] [--links TEXT]
 
 Used to produce the README screenshots and to eyeball layout changes.  It runs
@@ -93,7 +93,6 @@ def window_picture(app):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out", type=Path)
-    ap.add_argument("--dark", action="store_true")
     ap.add_argument("--library", type=Path, default=ROOT / "output")
     ap.add_argument("--links", default="", help="text to pre-fill in the links box")
     ap.add_argument("--folder-label", default="",
@@ -104,12 +103,11 @@ def main() -> int:
                     help="what to show as the memory stick, such as E:\\ (keeps the real path out)")
     args = ap.parse_args()
 
-    from ao3psp.gui import App, Settings
+    from pspjournal.gui import App, Settings
 
     with tempfile.TemporaryDirectory() as tmp:
         settings = Settings(Path(tmp) / "settings.json")
-        settings.data.update(appearance="Dark" if args.dark else "Light",
-                             output_dir=str(args.library), psp_dir=str(args.psp or ""))
+        settings.data.update(output_dir=str(args.library), psp_dir=str(args.psp or ""))
         app = App(settings=settings)
         if args.links:
             app.links.insert("1.0", args.links)
@@ -118,7 +116,7 @@ def main() -> int:
         if args.psp and args.psp_label:
             root = args.psp_label.rstrip("\\/")
             app.target_menu.set(f"{root}\\  (memory stick)")
-            app.target_label.configure(text=f"Stories go to  {root}\\PSP\\GAME\\AO3Reader\\books")
+            app.target_label.configure(text=f"Stories go to  {root}\\PSP\\GAME\\PSPJournal\\books")
 
         failure = []
 

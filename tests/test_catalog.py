@@ -5,16 +5,16 @@ import pytest
 
 from conftest import FIXTURES, ROOT, FakeResponse, make_fetcher
 
-from ao3psp.ao3 import AO3Error, RestrictedWorkError
-from ao3psp.bundle import BundleOptions, read_meta
-from ao3psp.catalog import (CATALOG_FOLDER, Catalog, CatalogResult, NotAListingError, build_catalog,
+from pspjournal.ao3 import AO3Error, RestrictedWorkError
+from pspjournal.bundle import BundleOptions, read_meta
+from pspjournal.catalog import (CATALOG_FOLDER, Catalog, CatalogResult, NotAListingError, build_catalog,
                             describe_listing, list_catalogs, listing_url, parse_listing,
                             read_catalog, render_catalog, write_catalog)
-from ao3psp.fetch import BlockedError
-from ao3psp.library import (Request, delete_catalog, read_requests, remove_request,
+from pspjournal.fetch import BlockedError
+from pspjournal.library import (Request, delete_catalog, read_requests, remove_request,
                             resolve_books_dir, send_catalog, send_catalogs, send_to_psp,
                             write_requests)
-from ao3psp.pipeline import Job, parse_inputs, run_job
+from pspjournal.pipeline import Job, parse_inputs, run_job
 
 TAG_URL = "https://archiveofourown.org/tags/Lighthouses/works"
 DAY = datetime.date(2026, 12, 3)
@@ -82,7 +82,7 @@ def test_parse_a_tag_listing(fixture_html):
     assert [b.work_id for b in page.blurbs] == [str(4000000000 + n) for n in range(1, 6)]
 
     first, second, third, fourth, fifth = page.blurbs
-    assert (first.title, first.author) == ("The Keeper of Harrow Point", "AO3 Reader sample")
+    assert (first.title, first.author) == ("The Keeper of Harrow Point", "PSP-Journal sample")
     assert (first.words, first.chapters, first.kudos, first.hits) == (1018, "3/3", 128, 1932)
     assert (first.rating, first.complete, first.updated) == ("General Audiences", True, "2026-12-02")
     assert first.tags == ["Lighthouses", "Text Messages", "Epistolary"]
@@ -373,11 +373,11 @@ def test_a_story_that_reaches_the_psp_is_no_longer_asked_for(tmp_path):
 # -- from the command line ---------------------------------------------------
 
 def test_command_line_makes_and_sends_a_catalog(tmp_path, capsys):
-    import fetch_ao3
+    import psp_journal
 
     stick = tmp_path / "stick"
     saved = FIXTURES / "listing_tag.html"
-    assert fetch_ao3.main([str(saved), "-o", str(tmp_path / "library"), "--send-to", str(stick)]) == 0
+    assert psp_journal.main([str(saved), "-o", str(tmp_path / "library"), "--send-to", str(stick)]) == 0
     made = tmp_path / "library" / CATALOG_FOLDER / "Works_in_Lighthouses.txt"
     copy = resolve_books_dir(stick).parent / CATALOG_FOLDER / made.name
     assert copy.read_bytes() == made.read_bytes()
@@ -386,17 +386,17 @@ def test_command_line_makes_and_sends_a_catalog(tmp_path, capsys):
 
 
 def test_command_line_gets_what_the_psp_asked_for(tmp_path, fixture_html, monkeypatch, capsys):
-    import fetch_ao3
+    import psp_journal
 
     stick = tmp_path / "stick"
     books = resolve_books_dir(stick)
     write_requests(books, [Request("4242", "The Lighthouse Letters"), Request("4000000003", "Low Water")])
     fetcher, _, _ = make_fetcher([FakeResponse(200, fixture_html("site_multichapter.html")),
                                   FakeResponse(404, "gone")])
-    monkeypatch.setattr("ao3psp.fetch.Fetcher", lambda **kw: fetcher)
+    monkeypatch.setattr("pspjournal.fetch.Fetcher", lambda **kw: fetcher)
 
     # one story arrives; the other no longer exists, which is a failure worth an exit code
-    assert fetch_ao3.main(["--requests", "--send-to", str(stick), "-o", str(tmp_path / "library")]) == 1
+    assert psp_journal.main(["--requests", "--send-to", str(stick), "-o", str(tmp_path / "library")]) == 1
     assert fetcher.session.calls == ["https://archiveofourown.org/works/4242?view_full_work=true",
                                      "https://archiveofourown.org/works/4000000003?view_full_work=true"]
     assert (books / "The_Lighthouse_Letters" / "ch03.txt").is_file()
@@ -406,7 +406,7 @@ def test_command_line_gets_what_the_psp_asked_for(tmp_path, fixture_html, monkey
     assert "The PSP asks for 2 stories." in out and "taken off the PSP's list" in out
 
     with pytest.raises(SystemExit):
-        fetch_ao3.main(["--requests"])              # which PSP?
+        psp_journal.main(["--requests"])              # which PSP?
 
 
 # -- pages saved from the browser ----------------------------------------------
@@ -450,7 +450,7 @@ def test_saved_pages_of_one_listing_add_up_to_one_catalog(tmp_path):
 
 
 def test_a_busy_archive_gives_advice_that_fits_a_listing():
-    from ao3psp.fetch import BusyError
+    from pspjournal.fetch import BusyError
 
     fetcher, _, _ = make_fetcher([FakeResponse(429)], max_attempts=1)
     with pytest.raises(BusyError, match=r"save it \(Ctrl\+S\)"):

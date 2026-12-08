@@ -7,30 +7,41 @@
 
 /* ---- themes -------------------------------------------------------------- */
 
+/*
+ * The dark theme is Raven Suite's own look: blue-black ink, with the colour
+ * this app has in the hub for what matters.  The light one is paper to read
+ * on in daylight, with the same colour made deep enough to read on it.
+ */
 static const Theme themes[THEME_COUNT] = {
     [THEME_DARK] = {
-        .bg = PIX_HEX(0x000000),
-        .text = PIX_HEX(0xD8D4CA),          /* off-white: easier on the eyes than pure white */
-        .dim = PIX_HEX(0x8F8A80),
-        .faint = PIX_HEX(0x45423D),
-        .rule = PIX_HEX(0x2C2A27),
-        .bar = PIX_HEX(0x121110),
-        .select = PIX_HEX(0x262321),
-        .accent = PIX_HEX(0xD9584E),
-        .on_accent = PIX_HEX(0xFFFFFF),
-        .quote = PIX_HEX(0x5C5750),
+        .bg = PIX_HEX(0x0B0D13),
+        .text = PIX_HEX(0xDDE1EC),          /* a little under white: easier on the eyes */
+        .dim = PIX_HEX(0x9CA3B5),
+        .faint = PIX_HEX(0x2A3040),
+        .rule = PIX_HEX(0x1E2129),
+        .outline = PIX_HEX(0x363B49),
+        .bar = PIX_HEX(0x080810),            /* ink-0, as near as 16-bit colour gets without a green cast */
+        .panel = PIX_HEX(0x161A24),
+        .select = PIX_HEX(0x2B1E24),        /* a tenth of the accent over ink ... */
+        .select_line = PIX_HEX(0x7A4042),   /* ... and four tenths */
+        .accent = PIX_HEX(0xF0716A),
+        .on_accent = PIX_HEX(0x07080C),
+        .quote = PIX_HEX(0x3A4152),
     },
     [THEME_LIGHT] = {
-        .bg = PIX_HEX(0xF6F1E7),            /* warm paper */
-        .text = PIX_HEX(0x1E1B17),
-        .dim = PIX_HEX(0x6F695E),
-        .faint = PIX_HEX(0xC4BCAD),
-        .rule = PIX_HEX(0xDCD4C5),
-        .bar = PIX_HEX(0xEAE3D5),
-        .select = PIX_HEX(0xE3D9C8),
-        .accent = PIX_HEX(0x990000),        /* the archive's red */
+        .bg = PIX_HEX(0xF5F2EA),            /* paper */
+        .text = PIX_HEX(0x1B1D25),
+        .dim = PIX_HEX(0x646A7A),
+        .faint = PIX_HEX(0xCFCBC1),
+        .rule = PIX_HEX(0xDFDBD1),
+        .outline = PIX_HEX(0xBDB9B0),
+        .bar = PIX_HEX(0xEAE6DC),
+        .panel = PIX_HEX(0xFBF9F4),
+        .select = PIX_HEX(0xF2DDD6),
+        .select_line = PIX_HEX(0xDD9D94),
+        .accent = PIX_HEX(0xC9483F),
         .on_accent = PIX_HEX(0xFFFFFF),
-        .quote = PIX_HEX(0xB5AC9C),
+        .quote = PIX_HEX(0xB9B4A9),
     },
 };
 
@@ -91,34 +102,107 @@ void ui_status(char *out, size_t cap)
         snprintf(out, cap, "%02d:%02d", hour, minute);
 }
 
+/* ---- shapes -------------------------------------------------------------- */
+
+void ui_panel(Canvas *c, int x, int y, int w, int h, int radius, pixel_t fill, pixel_t line)
+{
+    gfx_round_rect(c, x, y, w, h, radius, line, CORNERS_ALL);
+    gfx_round_rect(c, x + 1, y + 1, w - 2, h - 2, radius - 1, fill, CORNERS_ALL);
+}
+
+void ui_select(Canvas *c, int x, int y, int w, int h, int radius)
+{
+    ui_panel(c, x, y, w, h, radius, theme.select, theme.select_line);
+}
+
+int ui_pill(Canvas *c, int right, int baseline, const char *text, pixel_t color, pixel_t line, pixel_t fill)
+{
+    int w = text_width(FONT_UI_SMALL, text, -1) + 14;
+    int x = right - w;
+
+    ui_panel(c, x, baseline - 11, w, 15, 7, fill, line);
+    ui_text(c, FONT_UI_SMALL, x + 7, baseline, text, color);
+    return x;
+}
+
+/*
+ * The app's tile, as Raven Suite draws it: an open book, in ink, on a rounded
+ * square of the app's colour that runs from light at the top to deep at the
+ * bottom.  The book is laid out on a 16 x 16 grid and scaled to `size`.
+ */
+void ui_app_tile(Canvas *c, int x, int y, int size)
+{
+    static const struct { uint8_t x, y, w, h; } strokes[] = {
+        {3, 4, 4, 1}, {3, 4, 1, 7}, {3, 10, 4, 1},          /* the left page */
+        {9, 4, 4, 1}, {12, 4, 1, 7}, {9, 10, 4, 1},         /* the right page */
+        {7, 5, 2, 7},                                       /* the fold between them */
+    };
+    const pixel_t light = PIX_HEX(0xF4938E), deep = PIX_HEX(0xB2544E), ink = PIX_HEX(0x07080C);
+    Canvas saved = *c;
+    int k = MAX(size / 16, 1);
+
+    size = k * 16;
+    for (int row = 0; row < size; row++) {
+        /* one line of the tile at a time, each a shade deeper */
+        int x0 = MAX(x, saved.cx0), x1 = MIN(x + size, saved.cx1);
+        if (y + row < saved.cy0 || y + row >= saved.cy1 || x1 <= x0) continue;
+        gfx_set_clip(c, x0, y + row, x1 - x0, 1);
+        gfx_round_rect(c, x, y, size, size, size * 28 / 100, gfx_mix(light, deep, row * 256 / size),
+                       CORNERS_ALL);
+    }
+    c->cx0 = saved.cx0;
+    c->cy0 = saved.cy0;
+    c->cx1 = saved.cx1;
+    c->cy1 = saved.cy1;
+    for (int i = 0; i < ARRAY_LEN(strokes); i++)
+        gfx_fill_rect(c, x + strokes[i].x * k, y + strokes[i].y * k, strokes[i].w * k, strokes[i].h * k, ink);
+}
+
 /* ---- bars ---------------------------------------------------------------- */
 
-void ui_header(Canvas *c, const char *title, const char *detail)
+/* The bar itself, with the clock and battery; then the title from `x` on. */
+static void header(Canvas *c, int x, const char *title, const char *detail)
 {
     char status[32];
     int baseline = UI_HEADER_H - 8;
     int right = SCREEN_W - 10;
-    int x, room;
-
-    gfx_fill_rect(c, 0, 0, SCREEN_W, UI_HEADER_H, theme.bar);
-    gfx_fill_rect(c, 0, UI_HEADER_H - 1, SCREEN_W, 1, theme.rule);
+    int room;
 
     ui_status(status, sizeof(status));
     right -= text_width(FONT_UI_SMALL, status, -1);
     ui_text(c, FONT_UI_SMALL, right, baseline, status, theme.dim);
 
-    room = right - 12 - 14;
+    room = right - x - 14;
     if (detail && detail[0]) {
         /* the detail gives way to the title: it is only shown if both fit */
         int detail_w = text_width(FONT_UI_SMALL, detail, -1);
         int title_w = text_width(FONT_UI_TITLE, title, -1);
         if (title_w + 12 + detail_w <= room) {
-            x = ui_text(c, FONT_UI_TITLE, 12, baseline, title, theme.text);
+            x = ui_text(c, FONT_UI_TITLE, x, baseline, title, theme.text);
             ui_text(c, FONT_UI_SMALL, x + 12, baseline, detail, theme.dim);
             return;
         }
     }
-    ui_text_fit(c, FONT_UI_TITLE, 12, baseline, room, title, theme.text);
+    ui_text_fit(c, FONT_UI_TITLE, x, baseline, room, title, theme.text);
+}
+
+static void header_bar(Canvas *c)
+{
+    gfx_fill_rect(c, 0, 0, SCREEN_W, UI_HEADER_H, theme.bar);
+    gfx_fill_rect(c, 0, UI_HEADER_H - 1, SCREEN_W, 1, theme.rule);
+}
+
+void ui_header(Canvas *c, const char *title, const char *detail)
+{
+    header_bar(c);
+    header(c, 12, title, detail);
+}
+
+void ui_header_home(Canvas *c, const char *detail)
+{
+    header_bar(c);
+    ui_app_tile(c, 10, (UI_HEADER_H - 1 - 16) / 2, 16);
+    header(c, 33, APP_NAME, detail);
 }
 
 /* The face buttons get their PlayStation colours, toned to suit the theme. */
@@ -149,9 +233,20 @@ void ui_footer(Canvas *c, const Hint *hints, int count)
 int ui_hints(Canvas *c, int x, int baseline, const Hint *hints, int count)
 {
     for (int i = 0; i < count; i++) {
-        x = ui_text(c, FONT_UI_SMALL, x, baseline, hints[i].button, button_color(hints[i].button));
+        const char *button = hints[i].button;
+
+        if ((unsigned char)button[0] < 0x80) {
+            /* a button with its name on it (SELECT, L/R): drawn as a key */
+            int w = text_width(FONT_UI_SMALL, button, -1) + 8;
+            gfx_round_rect(c, x, baseline - 10, w, 13, 3, theme.outline, CORNERS_ALL);
+            gfx_round_rect(c, x + 1, baseline - 9, w - 2, 11, 2, theme.bar, CORNERS_ALL);
+            ui_text(c, FONT_UI_SMALL, x + 4, baseline, button, theme.dim);
+            x += w;
+        } else {
+            x = ui_text(c, FONT_UI_SMALL, x, baseline, button, button_color(button));
+        }
         x = ui_text(c, FONT_UI_SMALL, x + 4, baseline, hints[i].label, theme.dim);
-        x += 13;
+        x += 12;
     }
     return x;
 }
@@ -160,9 +255,9 @@ void ui_progress(Canvas *c, int x, int y, int w, int h, int permille, pixel_t fi
 {
     int done = w * CLAMP(permille, 0, 1000) / 1000;
 
-    gfx_fill_rect(c, x, y, w, h, theme.faint);
-    if (permille > 0 && done < 2) done = 2;         /* started: show at least a sliver */
-    gfx_fill_rect(c, x, y, MIN(done, w), h, fill);
+    gfx_round_rect(c, x, y, w, h, h / 2, theme.faint, CORNERS_ALL);
+    if (permille > 0 && done < h) done = MAX(h, 2);     /* started: show at least a sliver */
+    gfx_round_rect(c, x, y, MIN(done, w), h, h / 2, fill, CORNERS_ALL);
 }
 
 void ui_scrollbar(Canvas *c, int y, int h, int count, int top, int visible)
@@ -172,7 +267,7 @@ void ui_scrollbar(Canvas *c, int y, int h, int count, int top, int visible)
     if (count <= visible || h <= 0) return;
     thumb_h = MAX(12, h * visible / count);
     thumb_y = y + (h - thumb_h) * top / (count - visible);
-    gfx_fill_rect(c, SCREEN_W - 4, thumb_y, 2, thumb_h, theme.faint);
+    gfx_fill_rect(c, SCREEN_W - 4, thumb_y, 2, thumb_h, theme.outline);
 }
 
 void ui_message(Canvas *c, const char *title, const char *line1, const char *line2, const char *line3)
@@ -262,13 +357,12 @@ void ui_toast_clear(void)
 void ui_toast_draw(Canvas *c, uint32_t now_ms)
 {
     int w, x, y = SCREEN_H - 58, h = 26;
-    bool dark;
 
     if (!ui_toast_active(now_ms)) return;
     w = MIN(text_width(FONT_UI, toast.text, -1) + 28, SCREEN_W - 24);
     x = (SCREEN_W - w) / 2;
-    /* the toast inverts the theme so it stands out from the page */
-    dark = gfx_luma(theme.bg) < 128;
-    gfx_round_rect(c, x, y, w, h, 12, dark ? PIX_HEX(0xE9E5DC) : PIX_HEX(0x26231F), CORNERS_ALL);
-    ui_text_fit(c, FONT_UI, x + 14, y + 17, w - 28, toast.text, dark ? PIX_HEX(0x1A1815) : PIX_HEX(0xF2EEE6));
+    /* raised ink on either theme: it stands out from paper, and from the page's own ink
+     * by its edge */
+    ui_panel(c, x, y, w, h, 12, PIX_HEX(0x1E2330), PIX_HEX(0x474E61));
+    ui_text_fit(c, FONT_UI, x + 14, y + 17, w - 28, toast.text, PIX_HEX(0xEEF0F6));
 }

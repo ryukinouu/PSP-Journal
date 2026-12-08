@@ -11,8 +11,8 @@
  * Anything else in braces is not a tag and is shown as written, so a plain
  * text file is also a valid chapter.
  */
-#ifndef AO3_MARKUP_H
-#define AO3_MARKUP_H
+#ifndef JOURNAL_MARKUP_H
+#define JOURNAL_MARKUP_H
 
 #include "common.h"
 

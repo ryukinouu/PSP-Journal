@@ -5,7 +5,7 @@ files on the Memory Stick. This document is the whole contract between the
 two halves of the project.
 
 ```
-PSP/GAME/AO3Reader/
+PSP/GAME/PSPJournal/
 ├── books/                 stories, one folder each       downloader → reader
 │   └── Bellflower/
 │       ├── meta.txt       story details and the chapter list
@@ -157,7 +157,7 @@ We regret that we are no longer able to guarantee delivery.
 The reader's fonts cover Latin (including Vietnamese), Greek, Cyrillic,
 general punctuation, arrows, mathematical operators, box drawing, geometric
 shapes, dingbats and monochrome emoji. The downloader knows exactly which
-code points those are (`ao3psp/font_coverage.py` is generated from the font
+code points those are (`pspjournal/font_coverage.py` is generated from the font
 files) and rewrites anything else before it reaches the PSP:
 
 1. invisible characters, variation selectors and skin-tone modifiers are
@@ -215,7 +215,7 @@ total: 47
 
 {work=4000000001}
 title: The Keeper of Harrow Point
-author: AO3 Reader sample
+author: PSP-Journal sample
 fandom: Original Work
 words: 1018
 chapters: 3/3
@@ -223,7 +223,7 @@ kudos: 128
 
 {h1}{center}The Keeper of Harrow Point
 
-{center}by AO3 Reader sample
+{center}by PSP-Journal sample
 
 {hr}
 

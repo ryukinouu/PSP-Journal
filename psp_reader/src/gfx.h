@@ -7,8 +7,8 @@
  * and hand SDL exactly one textured quad to present.  That keeps the renderer
  * identical on a real PSP, in PPSSPP and on a desktop build.
  */
-#ifndef AO3_GFX_H
-#define AO3_GFX_H
+#ifndef JOURNAL_GFX_H
+#define JOURNAL_GFX_H
 
 #include "common.h"
 

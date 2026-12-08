@@ -8,8 +8,8 @@
  * version and a checksum.  A file that fails any of those checks is ignored,
  * so a write cut short by a dying battery costs a bookmark, never a crash.
  */
-#ifndef AO3_SAVE_H
-#define AO3_SAVE_H
+#ifndef JOURNAL_SAVE_H
+#define JOURNAL_SAVE_H
 
 #include "common.h"
 

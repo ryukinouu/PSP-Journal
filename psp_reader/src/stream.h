@@ -13,8 +13,8 @@
  * handles on the memory stick do not survive suspend/resume, and a reader is
  * exactly the kind of app that gets put to sleep mid-chapter.
  */
-#ifndef AO3_STREAM_H
-#define AO3_STREAM_H
+#ifndef JOURNAL_STREAM_H
+#define JOURNAL_STREAM_H
 
 #include <stdio.h>
 

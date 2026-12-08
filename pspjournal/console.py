@@ -1,12 +1,12 @@
 """Terminal output for the packaged program.
 
-The packaged downloader (``fetch_ao3.spec``) is a windowed program, so that
+The packaged downloader (``psp_journal.spec``) is a windowed program, so that
 double-clicking it opens the app and not a console as well.  Windows starts
 such a program without stdout or stderr, even when it is run from a
 terminal.  `borrow_console` connects it to that terminal again, so the
 command line keeps working in the packaged program.
 
-Nothing here applies to ``python fetch_ao3.py``.
+Nothing here applies to ``python psp_journal.py``.
 """
 
 from __future__ import annotations

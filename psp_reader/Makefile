@@ -1,15 +1,15 @@
-# AO3 Reader - PSP build (pspdev toolchain).
+# PSP-Journal - PSP build (pspdev toolchain).
 #
 # From the repository root:
 #
 #   docker run --rm -v "$PWD":/src -w /src/psp_reader pspdev/pspdev make
 #
 # This produces EBOOT.PBP in this folder.  `make dist` also lays out the
-# folder to copy to the Memory Stick in ../dist/AO3Reader/.
+# folder to copy to the Memory Stick in ../dist/PSPJournal/.
 #
 # For a build that runs on your computer instead, see desktop.mk.
 
-TARGET = AO3Reader
+TARGET = PSPJournal
 
 OBJS = src/main.o src/platform.o src/gfx.o src/fonts.o src/markup.o \
        src/stream.o src/layout.o src/library.o src/catalog.o src/save.o \
@@ -31,7 +31,7 @@ BUILD_PRX       = 1
 # a few megabytes, and this way it behaves the same on every model.
 PSP_LARGE_MEMORY = 0
 EXTRA_TARGETS   = EBOOT.PBP
-PSP_EBOOT_TITLE = AO3 Reader
+PSP_EBOOT_TITLE = PSP-Journal
 PSP_EBOOT_ICON  = assets/ICON0.PNG
 PSP_EBOOT_PIC1  = assets/PIC1.PNG
 
@@ -47,5 +47,5 @@ $(filter-out src/assets.o,$(OBJS)): $(wildcard src/*.h)
 
 .PHONY: dist
 dist: EBOOT.PBP
-	mkdir -p ../dist/AO3Reader/books ../dist/AO3Reader/catalog
-	cp EBOOT.PBP ../dist/AO3Reader/EBOOT.PBP
+	mkdir -p ../dist/PSPJournal/books ../dist/PSPJournal/catalog
+	cp EBOOT.PBP ../dist/PSPJournal/EBOOT.PBP

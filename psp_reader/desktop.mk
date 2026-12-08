@@ -1,13 +1,13 @@
-# AO3 Reader - desktop build, for development and tests.
+# PSP-Journal - desktop build, for development and tests.
 #
 # Needs a C compiler, SDL2 and SDL2_ttf (Debian/Ubuntu: libsdl2-dev
 # libsdl2-ttf-dev; MSYS2: mingw-w64-ucrt-x86_64-SDL2 and -SDL2_ttf).
 #
-#   make -f desktop.mk            build/desktop/ao3reader
+#   make -f desktop.mk            build/desktop/pspjournal
 #   make -f desktop.mk test       unit tests of the layout engine (no SDL needed)
 #   make -f desktop.mk shots      end-to-end test: scripted run, checked, with screenshots
 #
-#   build/desktop/ao3reader DIR   run with DIR/books/ as the library
+#   build/desktop/pspjournal DIR   run with DIR/books/ as the library
 #
 # Keys: arrows = D-pad, Z = Cross, X = Circle, T = Triangle, S = Square,
 #       A / D = L / R, Space = Start, Tab = Select, [ ] = analog stick.
@@ -29,9 +29,9 @@ SDL_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2 SDL2_ttf)
 CORE := src/layout.c src/markup.c src/stream.c src/catalog.c src/util.c
 
 .PHONY: all test shots clean
-all: $(BUILD)/ao3reader
+all: $(BUILD)/pspjournal
 
-$(BUILD)/ao3reader: $(OBJS)
+$(BUILD)/pspjournal: $(OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(SDL_LIBS) -lm
 
 $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
@@ -51,13 +51,13 @@ test: $(BUILD)/test_layout
 # what was on screen at each stop with tests/autotest.expected, and the
 # stories it asked for with tests/requests.expected.  The screenshots are
 # left in build/shots/shots/.
-shots: $(BUILD)/ao3reader
+shots: $(BUILD)/pspjournal
 	rm -rf build/shots
 	mkdir -p build/shots/books build/shots/catalog
 	cp -r tests/sample_story build/shots/books/Sample_Story
 	cp tests/sample_catalog/*.txt build/shots/catalog/
 	cp tests/autotest.txt build/shots/autotest.txt
-	SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software $(BUILD)/ao3reader build/shots
+	SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software $(BUILD)/pspjournal build/shots
 	test -f build/shots/shots/done.txt
 	diff -u --strip-trailing-cr tests/autotest.expected build/shots/shots/states.txt
 	diff -u --strip-trailing-cr tests/requests.expected build/shots/shots/requests.txt

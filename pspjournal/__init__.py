@@ -1,4 +1,4 @@
-"""AO3-PSP: the downloader.
+"""PSP-Journal: the downloader.
 
 The package turns an Archive of Our Own work into a small folder of text
 files that the PSP homebrew reader in ``psp_reader/`` can open, and a page

@@ -9,10 +9,10 @@ none of the stories themselves, so a hundred works fit in about 150 KB.
 
 On the PSP the reader lists a catalog, shows each work's page, and lets its
 owner ask for stories.  Those requests come back in ``requests.txt`` (see
-:mod:`ao3psp.library`) and are downloaded the next time the PSP is connected.
+:mod:`pspjournal.library`) and are downloaded the next time the PSP is connected.
 
 The file format is described in docs/FORMAT.md.  Parsing here never touches
-the network; :func:`build_catalog` does, through :class:`ao3psp.fetch.Fetcher`,
+the network; :func:`build_catalog` does, through :class:`pspjournal.fetch.Fetcher`,
 one request per page of the listing and only as many pages as it was asked for.
 """
 
@@ -426,7 +426,7 @@ def build_catalog(url: str, fetcher, max_pages: int = DEFAULT_PAGES,
                   on_progress: Optional[ProgressCallback] = None) -> Catalog:
     """Fetch up to ``max_pages`` pages of the listing at ``url``.
 
-    ``fetcher`` is an :class:`ao3psp.fetch.Fetcher`: it spaces the requests
+    ``fetcher`` is an :class:`pspjournal.fetch.Fetcher`: it spaces the requests
     out and backs off when AO3 is busy.
     """
     say = on_status or (lambda msg: None)

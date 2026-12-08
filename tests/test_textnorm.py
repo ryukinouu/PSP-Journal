@@ -1,4 +1,4 @@
-from ao3psp.textnorm import NBSP, Normalizer, slugify
+from pspjournal.textnorm import NBSP, Normalizer, slugify
 
 
 def clean(text, **kw):

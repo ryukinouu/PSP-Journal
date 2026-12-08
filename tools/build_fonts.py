@@ -14,7 +14,7 @@ shipping full upstream font files we:
 Outputs
   psp_reader/assets/fonts/*.ttf      embedded into EBOOT.PBP at link time
   psp_reader/assets/fonts/licenses/  upstream licence texts
-  ao3psp/font_coverage.py            generated coverage table
+  pspjournal/font_coverage.py            generated coverage table
 
 The outputs are committed, so this script only needs to be re-run when the
 font selection changes.  Requires: fonttools  (pip install fonttools)
@@ -37,7 +37,7 @@ from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "psp_reader" / "assets" / "fonts"
-COVERAGE_PY = ROOT / "ao3psp" / "font_coverage.py"
+COVERAGE_PY = ROOT / "pspjournal" / "font_coverage.py"
 
 GF = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
 SOURCES = {
@@ -110,7 +110,7 @@ def rename(font: TTFont, family: str, style: str) -> None:
     values = {
         1: family if ribbi else full,
         2: style if ribbi else "Regular",
-        3: f"{ps};AO3PSP",
+        3: f"{ps};PSPJournal",
         4: full,
         6: ps,
         16: family,

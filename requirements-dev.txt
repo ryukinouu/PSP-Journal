@@ -2,4 +2,4 @@
 pytest>=8
 fonttools>=4.50      # tools/build_fonts.py
 pillow>=10           # tools/gui_screenshot.py, tools/make_art.py
-pyinstaller>=6.6     # fetch_ao3.spec: the downloader as one executable
+pyinstaller>=6.6     # psp_journal.spec: the downloader as one executable

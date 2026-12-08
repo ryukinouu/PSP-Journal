@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from ao3psp.catalog import Catalog, parse_listing, render_catalog  # noqa: E402
+from pspjournal.catalog import Catalog, parse_listing, render_catalog  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures"
 SAMPLES = ROOT / "psp_reader" / "tests" / "sample_catalog"

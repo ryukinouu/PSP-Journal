@@ -1,5 +1,5 @@
 /*
- * AO3 Reader - an offline e-reader for the PlayStation Portable.
+ * PSP-Journal - an offline e-reader for the PlayStation Portable.
  *
  * This file is the application: the screens for reading (library, chapter
  * list, reader) and for browsing (catalogs, the works of one, a work's
@@ -843,6 +843,12 @@ static void handle_input(App *a, const Input *in)
 
 /* ---- drawing ------------------------------------------------------------- */
 
+/* The highlight behind the selected row of a list of tall rows. */
+static void draw_row_selection(Canvas *c, int y)
+{
+    ui_select(c, 6, y, SCREEN_W - 14, LIB_ROW_H - 2, 8);
+}
+
 static void draw_library(App *a, Canvas *c)
 {
     static const Hint hints[] = {
@@ -852,17 +858,22 @@ static void draw_library(App *a, Canvas *c)
     char buf[240], count[24];
 
     if (a->lib.count == 0) {
-        ui_header(c, APP_NAME, NULL);
+        /* say where stories go as their owner finds it on the Memory Stick:
+         * the app's own folder, whatever it is called there */
+        const char *place = strstr(a->books_dir, ":/");
+
+        snprintf(buf, sizeof(buf), "story folders into %.200s", place ? place + 2 : a->books_dir);
+        ui_header_home(c, NULL);
+        ui_app_tile(c, SCREEN_W / 2 - 16, 54, 32);
         ui_message(c, "No stories yet",
-                   "Use \"Send to PSP\" in the desktop downloader, or copy",
-                   "story folders into PSP/GAME/AO3Reader/books/",
-                   "on the Memory Stick.");
+                   "Use \"Send to PSP\" in " APP_NAME " on your computer, or copy",
+                   buf, "on the Memory Stick.");
         ui_footer(c, hints + 1, ARRAY_LEN(hints) - 1);
         return;
     }
 
     snprintf(buf, sizeof(buf), "%d %s", a->lib.count, a->lib.count == 1 ? "story" : "stories");
-    ui_header(c, APP_NAME, buf);
+    ui_header_home(c, buf);
 
     for (int row = 0; row < LIB_ROWS; row++) {
         int i = a->lib_list.top + row;
@@ -873,10 +884,7 @@ static void draw_library(App *a, Canvas *c)
 
         if (i >= a->lib.count) break;
         st = &a->lib.items[i];
-        if (i == a->lib_list.sel) {
-            gfx_round_rect(c, 6, y, SCREEN_W - 14, LIB_ROW_H - 2, 6, theme.select, CORNERS_ALL);
-            gfx_fill_rect(c, 6, y + 8, 3, LIB_ROW_H - 18, theme.accent);
-        }
+        if (i == a->lib_list.sel) draw_row_selection(c, y);
 
         /* line 1: title, and how far through the story you are */
         if (st->has_mark) {
@@ -902,7 +910,7 @@ static void draw_library(App *a, Canvas *c)
         ui_text_fit(c, FONT_UI_SMALL, 18, y + 32, SCREEN_W - 36, buf, theme.dim);
 
         if (st->has_mark)
-            ui_progress(c, 18, y + 37, SCREEN_W - 36, 2, st->mark.story_permille, theme.accent);
+            ui_progress(c, 18, y + 36, SCREEN_W - 36, 3, st->mark.story_permille, theme.accent);
     }
     ui_scrollbar(c, LIST_TOP, LIB_ROWS * LIB_ROW_H, a->lib.count, a->lib_list.top, LIB_ROWS);
     ui_footer(c, hints, ARRAY_LEN(hints));
@@ -925,8 +933,7 @@ static void draw_chapters(App *a, Canvas *c)
         int right = SCREEN_W - 18;
 
         if (i >= a->ch_list.count) break;
-        if (i == a->ch_list.sel)
-            gfx_round_rect(c, 6, y, SCREEN_W - 14, CH_ROW_H - 1, 5, theme.select, CORNERS_ALL);
+        if (i == a->ch_list.sel) ui_select(c, 6, y, SCREEN_W - 14, CH_ROW_H - 1, 6);
 
         if (i == 0) {
             int x;
@@ -997,13 +1004,6 @@ static void draw_reader(App *a, Canvas *c)
     ui_text_fit(c, FONT_UI_SMALL, 10, baseline, x - 30, left, theme.dim);
 }
 
-/* The highlight behind the selected row of a list of tall rows. */
-static void draw_row_selection(Canvas *c, int y)
-{
-    gfx_round_rect(c, 6, y, SCREEN_W - 14, LIB_ROW_H - 2, 6, theme.select, CORNERS_ALL);
-    gfx_fill_rect(c, 6, y + 8, 3, LIB_ROW_H - 18, theme.accent);
-}
-
 static void draw_browse(App *a, Canvas *c)
 {
     static const Hint hints[] = {
@@ -1018,7 +1018,7 @@ static void draw_browse(App *a, Canvas *c)
 
     if (a->catalogs.count == 0) {
         ui_message(c, "No catalogs yet",
-                   "In the desktop downloader, paste the link of an AO3",
+                   "In " APP_NAME " on your computer, paste the link of an AO3",
                    "tag, search or bookmarks page, then send it to the PSP.",
                    "Stories you ask for here are downloaded next time.");
         ui_footer(c, hints + 1, ARRAY_LEN(hints) - 1);
@@ -1084,8 +1084,10 @@ static void draw_catalog(App *a, Canvas *c)
 
         /* line 1: title, and whether you have the story or have asked for it */
         if (state) {
-            ui_text_right(c, FONT_UI_SMALL, right, y + 17, state, requested ? theme.accent : theme.dim);
-            right -= text_width(FONT_UI_SMALL, state, -1) + 10;
+            pixel_t under = i == a->work_list.sel ? theme.select : theme.bg;
+
+            right = ui_pill(c, right, y + 17, state, requested ? theme.accent : theme.dim,
+                            requested ? theme.select_line : theme.outline, under) - 8;
         }
         ui_text_fit(c, FONT_UI_BOLD, 18, y + 17, right - 18, w->title, theme.text);
 
@@ -1160,8 +1162,8 @@ static void draw_options(App *a, Canvas *c)
     values[1] = text_size_names[a->settings.text_size];
     values[2] = a->settings.family == FAMILY_SERIF ? "Serif" : "Sans";
 
-    gfx_blend_rect(c, 0, 0, SCREEN_W, SCREEN_H, PIX_HEX(0x000000), 150);
-    gfx_round_rect(c, x, y, w, h, 10, theme.bar, CORNERS_ALL);
+    gfx_blend_rect(c, 0, 0, SCREEN_W, SCREEN_H, PIX_HEX(0x000008), 150);
+    ui_panel(c, x, y, w, h, 12, theme.panel, theme.outline);
     ui_text(c, FONT_UI_TITLE, x + 16, y + 25, "Display", theme.text);
 
     for (int i = 0; i < 3; i++) {
@@ -1169,7 +1171,7 @@ static void draw_options(App *a, Canvas *c)
         bool selected = i == a->options_sel;
         int mid = x + w - 84;
 
-        if (selected) gfx_round_rect(c, x + 8, ry, w - 16, 24, 6, theme.select, CORNERS_ALL);
+        if (selected) ui_select(c, x + 8, ry, w - 16, 24, 7);
         ui_text(c, FONT_UI, x + 18, ry + 16, labels[i], selected ? theme.text : theme.dim);
         ui_text_center(c, FONT_UI_BOLD, mid, ry + 16, values[i], theme.text);
         if (selected) {
@@ -1197,7 +1199,8 @@ static void draw(App *a, Canvas *c)
     gfx_clear(c, theme.bg);
     switch (a->screen) {
     case SCREEN_LOADING:
-        ui_header(c, APP_NAME, NULL);
+        ui_header_home(c, NULL);
+        ui_app_tile(c, SCREEN_W / 2 - 16, 62, 32);
         ui_message(c, "Looking for stories" ELLIPSIS, NULL, NULL, NULL);
         break;
     case SCREEN_LIBRARY: draw_library(a, c); break;
