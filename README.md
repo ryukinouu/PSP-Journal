@@ -36,6 +36,7 @@ The project has two halves that meet at a small, documented file format:
 
 - [Quick start](#quick-start)
 - [The downloader](#the-downloader)
+- [Linux and macOS](#linux-and-macos)
 - [Browsing on the PSP](#browsing-on-the-psp)
 - [The reader](#the-reader)
 - [Memory Stick layout](#memory-stick-layout)
@@ -50,9 +51,11 @@ The project has two halves that meet at a small, documented file format:
 [PSP-Journal.exe](https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/PSP-Journal.exe)
 and run it. There is nothing to install, Python included. The file is not
 code-signed, so the first time Windows asks whether you are sure: **More
-info → Run anyway**.
+info → Run anyway**. For Linux and macOS there are downloads too: see
+[Linux and macOS](#linux-and-macos).
 
-On macOS and Linux, or to run from the source, you need Python 3.10+:
+To run from the source instead, you need Python 3.10+ (with Tk: on Linux,
+`python3-tk` or `python3-tkinter` from the system's packages):
 
 ```sh
 python -m venv .venv
@@ -180,6 +183,55 @@ downloader:
 Adult-rated works are only fetched after you tick the box saying you want
 them.
 
+## Linux and macOS
+
+The downloader runs on Linux and macOS as well, window and command line
+alike. **Neither has been tried on a real Linux PC or Mac yet**: both are
+built and tested automatically (the Linux one also under X11 and under
+Wayland), but if something does not work, please say so.
+
+**Linux** (a 64-bit PC). Download
+[PSP-Journal-linux-x86_64](https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/PSP-Journal-linux-x86_64),
+make it executable once, and start it:
+
+```sh
+chmod +x PSP-Journal-linux-x86_64
+./PSP-Journal-linux-x86_64                                  # the app
+./PSP-Journal-linux-x86_64 LINK --send-to /media/$USER/PSP  # the command line, as above
+```
+
+- It is one file with Python and Tk inside, and needs a system at least as
+  recent as Ubuntu 22.04 or Debian 12 (glibc 2.35).
+- The window is drawn through X11. On a Wayland desktop (GNOME, KDE Plasma
+  and most others) it is shown through **XWayland**, which those desktops
+  provide; if yours does not, install XWayland or switch it on. Without any
+  display at all (over SSH, on a server) the program says so instead of
+  opening a window, and the command line works as everywhere.
+- The window follows the desktop's scaling (its `Xft.dpi`, or `GDK_SCALE`).
+- The PSP is found where it is mounted: under `/media/$USER`,
+  `/run/media/$USER`, `/media` or `/mnt`, or wherever else a FAT or exFAT
+  volume is mounted. A memory stick may show its folders as `PSP/GAME` or as
+  `psp/game`; both are fine.
+- Preferences are kept in `~/.config/PSP-Journal` (`$XDG_CONFIG_HOME`).
+
+**macOS.** Download
+[PSP-Journal-macos.zip](https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/PSP-Journal-macos.zip),
+open it, and move **PSP-Journal.app** to Applications. Its release notes say
+which Macs it is for (Apple silicon, and Intel Macs too when the build
+allows). The app is not signed by Apple, so the first time macOS refuses to
+open it. Then, once: open **System Settings → Privacy & Security**, find the
+message about PSP-Journal near the bottom, press **Open Anyway** and confirm.
+
+- The PSP is found in `/Volumes`.
+- Preferences are kept in `~/Library/Application Support/PSP-Journal`.
+- The command line is the program inside the app:
+  `/Applications/PSP-Journal.app/Contents/MacOS/PSP-Journal LINK --send-to /Volumes/PSP`
+
+On both, a story that could not be written to the PSP waits in
+`Documents/PSP-Journal`, as on Windows. Making catalogs needs Raven Suite
+Pro there too: the downloader looks for Raven Suite's file in
+`~/.config/Raven Suite` or `~/Library/Application Support/Raven Suite`.
+
 ## Browsing on the PSP
 
 The PSP cannot reach AO3 by itself (its browser and its network software are
@@ -190,9 +242,10 @@ remember what you picked.
 Making catalogs is part of **Raven Suite Pro**, the thank-you for people who
 support the project. A supporter enters their key once on the Pro page of
 Raven Suite (the app that installs PSP-Journal). Raven Suite then keeps a
-small signed file for this computer, `%APPDATA%\Raven Suite\entitlement.json`,
-and the downloader only reads it and checks its signature (`pspjournal/pro.py`):
-nothing is sent anywhere. Stories, and the stories asked for on the PSP, download
+small signed file for this computer, `%APPDATA%\Raven Suite\entitlement.json`
+(on Linux and macOS, see [above](#linux-and-macos)), and the downloader only
+reads it and checks its signature (`pspjournal/pro.py`): nothing is sent
+anywhere. Stories, and the stories asked for on the PSP, download
 as always without it, and catalogs already on the PSP can still be browsed.
 
 
@@ -364,8 +417,12 @@ build products.
 Every push is also built by GitHub Actions. When the tests and the builds
 pass on `main`, the workflow replaces the
 [latest build](https://github.com/ryukinouu/raven-suite-releases/releases/tag/read-latest)
-release with the new `EBOOT.PBP` and `PSP-Journal.exe`, so those downloads are
-always the current code. That release lives in the public
+release with the new `EBOOT.PBP`, `PSP-Journal.exe` and
+`PSP-Journal-linux-x86_64`, so those downloads are always the current code.
+The macOS app costs ten times as many of this private repository's build
+minutes, so it is built only when the version is raised (and when the
+workflow is started by hand); the latest build release carries the one of
+the current version. That release lives in the public
 `raven-suite-releases` repository, where Raven Suite installs PSP-Journal from; the
 workflow writes to it with the `RELEASES_TOKEN` secret.
 
@@ -514,20 +571,23 @@ that CI released, which needs no toolchain on your machine.
 The downloader's executable is made with [PyInstaller](https://pyinstaller.org):
 
 ```sh
-pyinstaller psp_journal.spec                   # -> dist/PSP-Journal.exe
+pyinstaller psp_journal.spec    # -> dist/PSP-Journal.exe, dist/PSP-Journal-linux-x86_64 or dist/PSP-Journal.app
 ```
 
 PyInstaller packages for the system it runs on, so this gives a Windows
-program on Windows and a macOS or Linux one there. CI builds the Windows
-one, and before publishing it has the packaged program open its window and
-convert a saved story, because what goes wrong with packaging (a theme file
-or a library left out) only shows when the result is run.
+program on Windows, a Linux one on Linux and a macOS app on a Mac. CI builds
+all three, and before publishing it has each packaged program open its
+window and convert a saved story, because what goes wrong with packaging (a
+theme file or a library left out) only shows when the result is run. (The
+Linux one opens its window on a display without a screen, Xvfb, and also
+has to say, without one, why it cannot open it.) The macOS app is zipped
+with `ditto -c -k --keepParent PSP-Journal.app PSP-Journal-macos.zip`.
 
 Repository layout:
 
 ```
 psp_journal.py          entry point of the downloader
-psp_journal.spec        how the downloader is packaged as PSP-Journal.exe
+psp_journal.spec        how the downloader is packaged (Windows, Linux, macOS)
 pspjournal/               downloader package (fetch, parse, CSS, convert, bundle, catalogs, GUI)
 tests/                pytest suite and HTML fixtures
 psp_reader/
@@ -565,5 +625,5 @@ licences ask of modified versions. The licence texts are in
 
 Built with [SDL2](https://www.libsdl.org), SDL2_ttf, FreeType and the
 [pspdev](https://pspdev.github.io) toolchain; the downloader uses Requests,
-Beautiful Soup and CustomTkinter. `PSP-Journal.exe` contains Python, Tcl/Tk and
-those libraries, each under its own licence.
+Beautiful Soup and CustomTkinter. The packaged downloaders contain Python,
+Tcl/Tk and those libraries, each under its own licence.

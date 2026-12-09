@@ -3,6 +3,9 @@ name: CI
 on:
   push:
   pull_request:
+  # by hand (Actions > CI > Run workflow): everything is built and tried, the macOS app
+  # included, and nothing is published
+  workflow_dispatch:
 
 jobs:
   downloader:
@@ -10,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      new-release: ${{ steps.new-release.outputs.new }}
     steps:
       - uses: actions/checkout@v4
       # the version this build is published under (see the release job)
@@ -22,6 +26,21 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      # Will the release job make read-vX.Y.Z for this build? The same question it asks: a
+      # push to main whose version has no release yet. Only then is the macOS app built.
+      - name: Does this build make a new release?
+        id: new-release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN || github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          new=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] &&
+             ! gh release view "read-v$VERSION" --repo ryukinouu/raven-suite-releases > /dev/null 2>&1; then
+            new=true
+          fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "read-v$VERSION will be made by this build: $new"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -70,6 +89,130 @@ jobs:
         with:
           name: PSP-Journal-windows
           path: dist/PSP-Journal.exe
+
+  # Built on the oldest Ubuntu that GitHub offers: the program needs the C library of the
+  # system it was built on, or a newer one, so this is what lets it run on older systems too.
+  downloader-linux:
+    name: Downloader (Linux executable)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Tk for the window, and a display without a screen to open it on
+      - run: sudo apt-get update && sudo apt-get install -y libtcl8.6 libtk8.6 xvfb xauth
+      - run: pip install -r requirements-dev.txt
+      - name: Build PSP-Journal-linux-x86_64
+        run: pyinstaller --noconfirm psp_journal.spec
+      # the same as for Windows; and on Linux, a memory stick may show its folders in lower
+      # case, and without a display the window must say why it cannot open, not fail
+      - name: Try the packaged program
+        shell: bash
+        run: |
+          exe=dist/PSP-Journal-linux-x86_64
+          xvfb-run -a "$exe" --self-test 2>&1 | tee try.log
+          "$exe" tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
+          test -f converted/The_Lighthouse_Letters/ch01.txt
+          if "$exe" tests/fixtures/listing_tag.html -o converted > pro.log 2>&1; then
+            cat pro.log >> try.log
+            echo "a catalog was made without Raven Suite Pro" >> try.log
+            exit 1
+          fi
+          cat pro.log >> try.log
+          grep -q "Raven Suite Pro" pro.log
+          test ! -e converted/catalog/Works_in_Lighthouses.txt
+          mkdir -p stick/PSP/GAME lower/psp/game
+          "$exe" tests/fixtures/site_oneshot.html --send-to stick 2>&1 | tee -a try.log
+          test -f stick/PSP/GAME/PSPJournal/books/Tea_at_Four/ch01.txt
+          "$exe" tests/fixtures/site_oneshot.html --send-to lower 2>&1 | tee -a try.log
+          test -f lower/psp/game/PSPJournal/books/Tea_at_Four/ch01.txt
+          if env -u DISPLAY -u WAYLAND_DISPLAY "$exe" > nodisplay.log 2>&1; then
+            cat nodisplay.log >> try.log
+            echo "the window did not say that there is no display" >> try.log
+            exit 1
+          fi
+          cat nodisplay.log >> try.log
+          grep -q XWayland nodisplay.log
+          if grep -q Traceback nodisplay.log; then exit 1; fi
+      - name: Why the packaged program failed
+        if: failure()
+        shell: bash
+        run: |
+          test -f try.log && tail -n 9 try.log | sed 's/^/::error::/' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSP-Journal-linux
+          path: dist/PSP-Journal-linux-x86_64
+
+  # The macOS app. A macOS minute counts ten times against this private repository's monthly
+  # allowance, so the app is only built for a build that makes a new read-vX.Y.Z (see the
+  # downloader job), and when the workflow is started by hand.
+  downloader-macos:
+    name: Downloader (macOS app)
+    needs: downloader
+    if: github.event_name == 'workflow_dispatch' || needs.downloader.outputs.new-release == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest tests -q
+      # One app for Apple silicon and Intel Macs (universal2) needs every compiled part in
+      # both forms: Python, Tk, and the libraries. charset-normalizer (for Requests) comes
+      # compiled for one processor and works as plain Python as well. If universal2 cannot be
+      # had, the app is for this runner's processor (Apple silicon), and the run says so.
+      - name: Build PSP-Journal.app
+        shell: bash
+        run: |
+          version=$(pip show charset-normalizer | sed -n 's/^Version: //p')
+          pip install --force-reinstall --no-deps --no-binary charset-normalizer "charset-normalizer==$version" \
+            || echo "::warning title=macOS app::charset-normalizer could not be had as plain Python."
+          if PSP_JOURNAL_ARCH=universal2 pyinstaller --noconfirm psp_journal.spec; then
+            arch=universal2
+          else
+            echo "::warning title=macOS app::No universal2 app could be built (see the log); building for $(uname -m) only."
+            pyinstaller --noconfirm psp_journal.spec
+            arch=$(uname -m)
+          fi
+          echo "$arch" > dist/macos-arch.txt
+          echo "::notice title=macOS app::PSP-Journal.app is for $arch ($(lipo -archs dist/PSP-Journal.app/Contents/MacOS/PSP-Journal))."
+      - name: Try the packaged program
+        shell: bash
+        run: |
+          app=dist/PSP-Journal.app/Contents/MacOS/PSP-Journal
+          "$app" --self-test 2>&1 | tee try.log
+          "$app" tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
+          test -f converted/The_Lighthouse_Letters/ch01.txt
+          if "$app" tests/fixtures/listing_tag.html -o converted > pro.log 2>&1; then
+            cat pro.log >> try.log
+            echo "a catalog was made without Raven Suite Pro" >> try.log
+            exit 1
+          fi
+          cat pro.log >> try.log
+          grep -q "Raven Suite Pro" pro.log
+          test ! -e converted/catalog/Works_in_Lighthouses.txt
+          mkdir -p stick/PSP/GAME
+          "$app" tests/fixtures/site_oneshot.html --send-to stick 2>&1 | tee -a try.log
+          test -f stick/PSP/GAME/PSPJournal/books/Tea_at_Four/ch01.txt
+      - name: Why the packaged program failed
+        if: failure()
+        shell: bash
+        run: |
+          test -f try.log && tail -n 9 try.log | sed 's/^/::error::/' || true
+      # ditto keeps what a zip made otherwise would lose: the bundle's links and signature
+      - name: Zip the app
+        run: |
+          cd dist
+          ditto -c -k --keepParent PSP-Journal.app PSP-Journal-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSP-Journal-macos
+          path: |
+            dist/PSP-Journal-macos.zip
+            dist/macos-arch.txt
 
   reader-desktop:
     name: Reader (unit tests + headless run)
@@ -131,12 +274,24 @@ jobs:
   # updates PSP-Journal from the newest of these and shows its version. So a
   # change reaches Raven Suite's users when the version is raised.
   #
+  # Both carry the downloader for Windows and for Linux. The macOS app is built only
+  # for a build that makes read-vX.Y.Z (see downloader-macos); read-latest carries the
+  # one published with the current version, while there is one.
+  #
   # Needs the secret RELEASES_TOKEN: a fine-grained token with Contents: read and
   # write on ryukinouu/raven-suite-releases only.
   release:
     name: Publish latest build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [downloader, downloader-exe, reader-desktop, reader-psp]
+    # Everything has to have passed - the macOS app as well, unless it was not built
+    # because this build makes no new release.
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.downloader.result == 'success' && needs.downloader-exe.result == 'success' &&
+      needs.downloader-linux.result == 'success' &&
+      needs.reader-desktop.result == 'success' && needs.reader-psp.result == 'success' &&
+      (needs.downloader-macos.result == 'success' ||
+       (needs.downloader-macos.result == 'skipped' && needs.downloader.outputs.new-release != 'true'))
+    needs: [downloader, downloader-exe, downloader-linux, downloader-macos, reader-desktop, reader-psp]
     runs-on: ubuntu-latest
     # one at a time, so that two pushes in a row cannot publish out of order
     concurrency:
@@ -151,6 +306,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: PSP-Journal-windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSP-Journal-linux
+      - uses: actions/download-artifact@v4
+        if: needs.downloader-macos.result == 'success'
+        with:
+          name: PSP-Journal-macos
       - name: Package the Memory Stick folder
         run: |
           mkdir -p PSPJournal/books PSPJournal/catalog
@@ -161,9 +323,14 @@ jobs:
           GH_REPO: ryukinouu/raven-suite-releases
           VERSION: ${{ needs.downloader.outputs.version }}
           FILES: >-
-            PSP-Journal.exe is the downloader for Windows; it needs no Python, and its Install reader
-            app button puts the reader on the PSP for you. To do that by hand, unzip PSPJournal.zip into
-            PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing PSP/GAME/PSPJournal/ folder).
+            PSP-Journal.exe is the downloader for Windows, and PSP-Journal-linux-x86_64 the one for
+            Linux (make it executable first: chmod +x PSP-Journal-linux-x86_64). They need no Python,
+            and their Install reader app button puts the reader on the PSP for you. To do that by hand,
+            unzip PSPJournal.zip into PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing
+            PSP/GAME/PSPJournal/ folder).
+          UNSIGNED: >-
+            The app is not signed by Apple: the first time, open it once, then choose Open Anyway in
+            System Settings > Privacy & Security.
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::The RELEASES_TOKEN secret is not set, so this build cannot be published to $GH_REPO."
@@ -173,14 +340,31 @@ jobs:
             echo "::error::The version of this build is not known, so it cannot be published under one."
             exit 1
           fi
+          # The macOS app: this build's, or the one published with this version.
+          mac="" macnote=""
+          if [ -f PSP-Journal-macos.zip ]; then
+            mac=PSP-Journal-macos.zip
+            case "$(cat macos-arch.txt 2>/dev/null)" in
+              universal2) macs="Macs with Apple silicon and Intel Macs" ;;
+              x86_64) macs="Intel Macs" ;;
+              *) macs="Macs with Apple silicon" ;;
+            esac
+            macnote="PSP-Journal-macos.zip is the downloader for macOS, for $macs. $UNSIGNED"
+          elif gh release download "read-v$VERSION" --pattern PSP-Journal-macos.zip --dir carried 2> /dev/null; then
+            mac=carried/PSP-Journal-macos.zip
+            macnote="PSP-Journal-macos.zip is the downloader for macOS of version $VERSION (the macOS app is built when the version is raised). $UNSIGNED"
+          fi
           # the tags live in the releases repository, on its own main branch
           gh release delete read-latest --yes --cleanup-tag || true
-          gh release create read-latest PSP-Journal.exe PSPJournal.zip PSPJournal/EBOOT.PBP \
+          gh release create read-latest PSP-Journal.exe PSP-Journal-linux-x86_64 $mac PSPJournal.zip PSPJournal/EBOOT.PBP \
             --prerelease --title "PSP-Journal latest build" \
-            --notes "Built automatically from commit $GITHUB_SHA after all tests passed. $FILES"
+            --notes "Built automatically from commit $GITHUB_SHA after all tests passed. $FILES $macnote"
           if gh release view "read-v$VERSION" > /dev/null 2>&1; then
             echo "::notice title=PSP-Journal $VERSION is already published::This build went to read-latest only. Raise __version__ in pspjournal/__init__.py to publish a change to Raven Suite's users."
           else
-            gh release create "read-v$VERSION" PSP-Journal.exe PSPJournal.zip PSPJournal/EBOOT.PBP \
-              --latest=false --title "PSP-Journal $VERSION" --notes "$FILES"
+            if [ -z "$mac" ]; then
+              echo "::warning title=No macOS app::read-v$VERSION is published without the macOS app, which was not built."
+            fi
+            gh release create "read-v$VERSION" PSP-Journal.exe PSP-Journal-linux-x86_64 $mac PSPJournal.zip PSPJournal/EBOOT.PBP \
+              --latest=false --title "PSP-Journal $VERSION" --notes "$FILES $macnote"
           fi

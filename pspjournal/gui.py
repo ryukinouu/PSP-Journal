@@ -19,12 +19,18 @@ and for the main actions the colour this app has in the hub.
 All network and disk work happens on a worker thread; the UI thread only
 drains a queue of events, so the window never freezes while AO3 makes us wait
 or a memory stick is slow - or pulled out.
+
+The window is Tk's, on Windows, macOS and Linux alike.  On Linux Tk draws
+through X11: on a Wayland desktop that is XWayland (see display.py).  Where
+no display can be opened at all, the program says so, and that the command
+line needs none, instead of failing with a Tk error.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import os
 import queue
 import sys
 import threading
@@ -41,6 +47,8 @@ from . import __version__
 from .ao3 import AO3Error, AdultContentError, WorkNotFoundError
 from .bundle import BundleOptions, read_meta
 from .catalog import DEFAULT_PAGES, WORKS_PER_PAGE, CatalogInfo, CatalogResult
+from .display import (NoDisplayError, desktop_scale, message as no_display_message, missing, x_resources,
+                      xft_dpi)
 from .fetch import CancelledError, Fetcher
 from .library import (ReaderDownloadError, Request, Shelf, Story, delete_catalog, delete_story,
                       download_reader, downloaded_reader, find_eboot, find_memory_sticks,
@@ -94,6 +102,12 @@ TILE = 60                                       # ... and the app's tile in it
 TILE_SIZES = (60, 75, 90, 105, 120, 150, 180)   # assets/tile-N.png (tools/make_art.py)
 
 
+# Sans-serif faces for Linux, the first one installed is used: the desktops'
+# own, then the ones most systems have.  Otherwise Tk's default face.
+LINUX_FACES = ("Inter", "Cantarell", "Ubuntu", "Noto Sans", "Open Sans", "DejaVu Sans",
+               "Liberation Sans", "Nimbus Sans")
+
+
 class Look:
     """Typefaces and the widgets that recur, so every panel is cut from the same cloth."""
 
@@ -103,14 +117,32 @@ class Look:
         def pick(*names: str) -> Optional[str]:
             return next((name for name in names if name in have), None)
 
-        # the hub's faces where Windows has them; (Tk shortens long family names)
-        self._text = pick("Segoe UI Variable Text", "Segoe UI")
-        self._strong = pick("Segoe UI Variable Text Semibold", "Segoe UI Semibold")
-        self._display = pick("Segoe UI Variable Display Semib", "Segoe UI Semibold")
-        self.display_family = self._display or self._text
+        # (family, weight) for text, for strong text and for the app's name.
+        # A family of None is CustomTkinter's own, in that weight.
+        if sys.platform == "win32":
+            # the hub's faces where Windows has them; (Tk shortens long family names)
+            text = pick("Segoe UI Variable Text", "Segoe UI")
+            strong = pick("Segoe UI Variable Text Semibold", "Segoe UI Semibold")
+            display = pick("Segoe UI Variable Display Semib", "Segoe UI Semibold")
+            self._faces = {"text": (text, "normal"),
+                           "strong": (strong, "normal") if strong else (None, "bold"),
+                           "display": (display, "normal") if display else (None, "bold")}
+            self.display_face = (display or text or "TkDefaultFont",
+                                 "normal" if display or text else "bold")
+        else:
+            # macOS: the system's face, which is what Tk's default is there.  Linux:
+            # a common sans-serif.  Neither has semibold faces Tk can ask for: bold.
+            try:
+                default = tkfont.nametofont("TkDefaultFont", root=root).actual("family")
+            except (tk.TclError, TypeError):
+                default = "TkDefaultFont"
+            family = (pick(*LINUX_FACES) if sys.platform != "darwin" else None) or default
+            self._faces = {"text": (family, "normal"), "strong": (family, "bold"),
+                           "display": (family, "bold")}
+            self.display_face = (family, "bold")
         self._fonts: dict[tuple[str, int], ctk.CTkFont] = {}
 
-    def _font(self, kind: str, size: int, family: Optional[str], bold_without: bool) -> ctk.CTkFont:
+    def _font(self, kind: str, size: int) -> ctk.CTkFont:
         """One font object for each face and size, shared by everything that uses it.
 
         A font is a Tk object.  If every label had its own, the ones of rows
@@ -120,21 +152,22 @@ class Look:
         """
         font = self._fonts.get((kind, size))
         if font is None:
+            family, weight = self._faces[kind]
             if family:
-                font = ctk.CTkFont(family=family, size=size)
+                font = ctk.CTkFont(family=family, size=size, weight=weight)
             else:
-                font = ctk.CTkFont(size=size, weight="bold" if bold_without else "normal")
+                font = ctk.CTkFont(size=size, weight=weight)
             self._fonts[(kind, size)] = font
         return font
 
     def text(self, size: int = 13) -> ctk.CTkFont:
-        return self._font("text", size, self._text, False)
+        return self._font("text", size)
 
     def strong(self, size: int = 13) -> ctk.CTkFont:
-        return self._font("strong", size, self._strong, True)
+        return self._font("strong", size)
 
     def display(self, size: int) -> ctk.CTkFont:
-        return self._font("display", size, self._display, True)
+        return self._font("display", size)
 
     def button(self, parent, text: str, command: Callable[[], None], kind: str = "ghost",
                small: bool = False, width: int = 0) -> ctk.CTkButton:
@@ -362,9 +395,38 @@ HOW_TO_CONNECT = "Connect it with its USB cable and choose USB Connection in its
 
 class App(ctk.CTk):
     def __init__(self, output_dir: Optional[Path] = None, settings: Optional[Settings] = None) -> None:
+        why = missing()
+        if why:
+            raise NoDisplayError(why)
+        scale, dpi = 1.0, None
+        if sys.platform not in ("win32", "darwin"):
+            # Windows and macOS tell CustomTkinter how the display is scaled; Linux does not
+            resources = x_resources()
+            scale, dpi = desktop_scale(resources, os.environ), xft_dpi(resources)
+            if scale != 1.0:
+                ctk.set_widget_scaling(scale)
+                ctk.set_window_scaling(scale)
         self.settings = settings or Settings()
         ctk.set_appearance_mode("dark")             # Raven Suite is ink, by day as by night
-        super().__init__(fg_color=PAGE)
+        try:
+            super().__init__(fg_color=PAGE)
+        except tk.TclError as exc:
+            if "display" in str(exc).lower():       # "couldn't connect to display ..."
+                raise NoDisplayError(str(exc)) from exc
+            raise
+        if dpi is not None:
+            # Tk turns sizes in pixels into points with this, and Xft turns them back
+            # with Xft.dpi: the same on both sides, a pixel stays a pixel (and a point
+            # follows the desktop's scale, as Tk's own faces in its dialogs do)
+            self.tk.call("tk", "scaling", dpi / 72)
+        if scale != 1.0:
+            # Tk's own faces given in pixels (or all of them, when Xft.dpi did not
+            # say the scale): enlarge them as well
+            for name in tkfont.names(self):
+                font = tkfont.nametofont(name, root=self)
+                size = int(font.cget("size"))
+                if name.startswith("Tk") and (size < 0 or dpi is None):
+                    font.configure(size=round(size * scale))
         self.look = Look(self)
 
         # The library is on the PSP.  This folder on the computer only takes a
@@ -379,6 +441,12 @@ class App(ctk.CTk):
         if sys.platform == "win32" and ICON.is_file():
             try:
                 self.iconbitmap(str(ICON))          # title bar and taskbar
+            except tk.TclError:
+                pass
+        elif (ICON.parent / "tile-120.png").is_file():
+            try:                                    # the window's icon, for the dock or task bar
+                self._icon = tk.PhotoImage(master=self, file=str(ICON.parent / "tile-120.png"))
+                self.iconphoto(True, self._icon)
             except tk.TclError:
                 pass
         self.geometry("1080x740")
@@ -410,6 +478,8 @@ class App(ctk.CTk):
             # nothing chosen yet, or the PSP has another drive letter today
             self._set_target(str(self._sticks[0]), announce=False)
         self.bind("<Control-Return>", lambda e: self.start_download())
+        if sys.platform == "darwin":
+            self.bind("<Command-Return>", lambda e: self.start_download())
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(80, self._drain_events)
         self.after(120, self._ink_title_bar)
@@ -471,8 +541,7 @@ class App(ctk.CTk):
                 left += self._pictures[-1].width() + px(18)
             except tk.TclError:
                 pass
-        family = self.look.display_family or "TkDefaultFont"
-        bold = "normal" if self.look.display_family else "bold"
+        family, bold = self.look.display_face
         self._hero_fonts = (tkfont.Font(root=self, family=family, size=-px(27), weight=bold),
                             tkfont.Font(root=self, family=self.look.text().cget("family"), size=-px(13)))
         hero.create_text(left, middle - px(1), anchor="sw", text=APP_NAME, fill=TEXT,
@@ -1235,7 +1304,11 @@ def _shorten(text: str, limit: int) -> str:
 
 
 def run(output_dir: Optional[Path] = None) -> int:
-    app = App(output_dir)
+    try:
+        app = App(output_dir)
+    except NoDisplayError as exc:
+        print(no_display_message(str(exc)), file=sys.stderr)
+        return 2
     app.mainloop()
     return 0
 
@@ -1255,7 +1328,12 @@ def self_test() -> int:
         resolve_books_dir(stick).mkdir(parents=True)
         settings = Settings(Path(tmp) / "settings.json")
         settings.data["psp_dir"] = str(stick)
-        app = App(output_dir=Path(tmp) / "computer", settings=settings)
+        try:
+            app = App(output_dir=Path(tmp) / "computer", settings=settings)
+        except NoDisplayError as exc:
+            print(no_display_message(str(exc)), file=sys.stderr)
+            print("self-test failed: no display")
+            return 2
         app.refresh_library(wait=True)
         app.update()
         widgets = len(app.winfo_children())

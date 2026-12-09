@@ -111,8 +111,8 @@ def test_the_check_is_quick():
 
 
 def test_this_computer(monkeypatch, tmp_path):
-    monkeypatch.setenv("APPDATA", str(tmp_path))
-    monkeypatch.setattr(pro, "_machine_guid", lambda: "11111111-2222-3333-4444-555555555555")
+    monkeypatch.setattr(pro, "user_config_dir", lambda *args, **kwargs: tmp_path)
+    monkeypatch.setattr(pro, "_machine_id", lambda: "11111111-2222-3333-4444-555555555555")
     monkeypatch.setattr(pro, "PUBLIC_KEY", TEST_KEY)
     monkeypatch.setattr(pro.time, "time", lambda: ISSUED + 100)
     assert not pro.catalogs_allowed()
@@ -128,7 +128,7 @@ def test_this_computer(monkeypatch, tmp_path):
     monkeypatch.setattr(pro.time, "time", lambda: EXPIRES + 1)
     assert not pro.catalogs_allowed()
     assert "so Pro is paused" in pro.pro_message()
-    monkeypatch.setattr(pro, "_machine_guid", lambda: None)            # not Windows
+    monkeypatch.setattr(pro, "_machine_id", lambda: None)              # no machine ID to be had
     assert not pro.catalogs_allowed()
 
 

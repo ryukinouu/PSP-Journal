@@ -3,9 +3,14 @@
 Catalogs are part of Raven Suite Pro, the thank-you for people who support
 the project.  A supporter enters their key once in Raven Suite (the hub that
 installs PSP-Journal); Raven Suite then keeps a small signed file,
-``%APPDATA%\\Raven Suite\\entitlement.json``, that names this computer and the
-features and is good for 30 days.  Here that file is only read and its
-signature checked: nothing is sent anywhere.
+``entitlement.json``, that names this computer and the features and is good
+for 30 days.  Here that file is only read and its signature checked: nothing
+is sent anywhere.  It is in the folder ``Raven Suite`` of the user's
+configuration folder (:func:`pspjournal.paths.user_config_dir`):
+
+    Windows  %APPDATA%\\Raven Suite\\entitlement.json
+    macOS    ~/Library/Application Support/Raven Suite/entitlement.json
+    Linux    $XDG_CONFIG_HOME/Raven Suite/entitlement.json  (~/.config/...)
 
 The file::
 
@@ -18,7 +23,11 @@ and the payload::
      "device": "<32 lowercase hex>", "issued": <Unix s>, "expires": <Unix s>}
 
 ``device`` is the first 16 bytes, in hex, of SHA-256 over
-``raven-suite-device:`` and Windows' MachineGuid in lower case.
+``raven-suite-device:`` and the machine's ID in lower case, without the
+white space around it: Windows' MachineGuid, the Mac's IOPlatformUUID, or
+Linux's ``/etc/machine-id``.  Without one, Pro is not available here.
+
+The contract is raven-suite's docs/entitlement.md.
 
 The signature check is Ed25519 (RFC 8032) in plain Python: one check takes
 a few hundredths of a second, and needs no library that would have to be
@@ -32,11 +41,14 @@ import binascii
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
+
+from .paths import user_config_dir
 
 __all__ = ["CATALOGS", "Entitlement", "catalogs_allowed", "check_entitlement", "device_id",
            "ed25519_verify", "entitlement_path", "pro_message"]
@@ -194,15 +206,13 @@ def check_entitlement(file_text: str, device: str, now: int,
     return result
 
 
-def device_id(machine_guid: str) -> str:
-    """This computer's name in an entitlement."""
-    text = "raven-suite-device:" + machine_guid.lower()
+def device_id(machine_id: str) -> str:
+    """This computer's name in an entitlement, from its machine ID."""
+    text = "raven-suite-device:" + machine_id.strip().lower()
     return hashlib.sha256(text.encode("utf-8")).digest()[:16].hex()
 
 
-def _machine_guid() -> Optional[str]:
-    if sys.platform != "win32":
-        return None
+def _windows_machine_guid() -> Optional[str]:
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", 0,
@@ -213,13 +223,57 @@ def _machine_guid() -> Optional[str]:
     return value if kind == winreg.REG_SZ and isinstance(value, str) and value else None
 
 
-def entitlement_path() -> Optional[Path]:
-    appdata = os.environ.get("APPDATA")
-    return Path(appdata) / "Raven Suite" / "entitlement.json" if appdata else None
+_PLATFORM_UUID = re.compile(r'"IOPlatformUUID"\s*=\s*"([^"]*)"')
+
+
+def _ioreg() -> str:
+    """What ``ioreg -rd1 -c IOPlatformExpertDevice`` prints, or "" if it cannot be run."""
+    import subprocess
+
+    tool = "/usr/sbin/ioreg" if os.path.exists("/usr/sbin/ioreg") else "ioreg"
+    try:
+        done = subprocess.run([tool, "-rd1", "-c", "IOPlatformExpertDevice"], capture_output=True,
+                              timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.decode("utf-8", "replace")
+
+
+def _read_id(path: Path) -> str:
+    try:
+        with open(path, "rb") as f:
+            return f.read(4096).decode("utf-8", "replace").strip()
+    except OSError:
+        return ""
+
+
+def _machine_id(system: str = sys.platform, top: Path = Path("/"),
+                ioreg: Callable[[], str] = _ioreg) -> Optional[str]:
+    """This computer's machine ID, or None if it has none that can be read.
+
+    Windows: the MachineGuid in the registry.  macOS: the IOPlatformUUID,
+    as ``ioreg`` prints it.  Linux: ``/etc/machine-id``, or
+    ``/var/lib/dbus/machine-id`` when that is missing or empty.  ``top``
+    stands for ``/``, for tests.
+    """
+    if system == "win32":
+        value = _windows_machine_guid() or ""
+    elif system == "darwin":
+        found = _PLATFORM_UUID.search(ioreg())
+        value = found.group(1) if found else ""
+    else:
+        value = _read_id(top / "etc" / "machine-id") or _read_id(top / "var" / "lib" / "dbus" / "machine-id")
+    return value.strip() or None
+
+
+def entitlement_path(system: str = sys.platform) -> Optional[Path]:
+    """Where Raven Suite keeps this computer's entitlement (None: nowhere to look)."""
+    base = user_config_dir(system)
+    return base / "Raven Suite" / "entitlement.json" if base is not None else None
 
 
 def _this_computer() -> Entitlement:
-    path, guid = entitlement_path(), _machine_guid()
+    path, guid = entitlement_path(), _machine_id()
     if path is None or guid is None:
         return Entitlement("missing")
     try:

@@ -28,6 +28,7 @@ Next to ``books/`` the reader keeps two more things (docs/FORMAT.md):
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import string
 import sys
@@ -135,10 +136,88 @@ def find_work(books_dir: Path, work_id: str) -> Optional[Path]:
 # finding the PSP
 # ---------------------------------------------------------------------------
 
-def _volume_roots() -> list[Path]:
-    """Mounted volumes that could be a memory stick."""
-    roots: list[Path] = []
+def _named(folder: Path, name: str) -> Path:
+    """``folder / name``, spelt as it is on the disk.
+
+    Windows and macOS do not mind the case of a name.  On Linux a memory
+    stick's FAT file system may show the PSP's ``PSP/GAME`` as ``psp/game``,
+    and a copy of one on another disk keeps whatever case it had.  A name
+    that is not there at all is spelt as the PSP spells it: that is the
+    name it is created with.
+    """
+    path = folder / name
     if sys.platform == "win32":
+        return path
+    try:
+        if path.exists():
+            return path
+        wanted = name.casefold()
+        for child in folder.iterdir():
+            if child.name.casefold() == wanted:
+                return child
+    except OSError:
+        pass
+    return path
+
+
+# The file systems a memory stick can be mounted with on Linux: FAT, which is
+# what a PSP formats its stick with, exFAT (cards in an adapter), and either
+# through FUSE.  Other mounts are not looked into: a network share that does
+# not answer would hold up the search.
+STICK_FILE_SYSTEMS = frozenset({"vfat", "msdos", "fat", "exfat", "fuseblk", "fuse.exfat",
+                                "fuse.fuse-exfat"})
+
+
+def _unescape_mount(text: str) -> str:
+    """A path from a mount table, where a space is ``\\040`` and so on."""
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), text)
+
+
+def _stick_mounts(table: str) -> list[Path]:
+    """The mount points in a mount table (``/proc/mounts``) that can be a memory stick."""
+    found = []
+    for line in table.splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[2] in STICK_FILE_SYSTEMS:
+            found.append(Path(_unescape_mount(fields[1])))
+    return found
+
+
+def _folders_in(folder: Path) -> list[Path]:
+    """The folders in ``folder``, by name; none if it cannot be read."""
+    try:
+        children = sorted(folder.iterdir(), key=lambda c: c.name) if folder.is_dir() else []
+    except OSError:
+        return []
+    found = []
+    for child in children:
+        try:
+            if child.is_dir():
+                found.append(child)
+        except OSError:
+            pass                            # (one that may not be looked into)
+    return found
+
+
+def _user_name() -> str:
+    try:
+        import getpass
+        return getpass.getuser()
+    except (ImportError, KeyError, OSError):
+        return os.environ.get("USER", "")
+
+
+def _volume_roots(system: str = sys.platform, top: Path = Path("/"),
+                  user: Optional[str] = None) -> list[Path]:
+    """Mounted volumes that could be a memory stick.
+
+    Windows: the drives from D: on.  macOS: what is in ``/Volumes``.  Linux:
+    what is in ``/media/$USER``, ``/run/media/$USER`` (where desktops mount
+    a USB stick), ``/media`` and ``/mnt``, and any other mount with a file
+    system a memory stick can have.  ``top`` stands for ``/``, for tests.
+    """
+    roots: list[Path] = []
+    if system == "win32":
         for letter in string.ascii_uppercase[3:]:          # D: onwards
             root = Path(f"{letter}:\\")
             try:
@@ -146,38 +225,53 @@ def _volume_roots() -> list[Path]:
                     roots.append(root)
             except OSError:
                 pass
+        return roots
+    if system == "darwin":
+        bases = ["Volumes"]
     else:
-        user = os.environ.get("USER", "")
-        for base in ("/Volumes", f"/media/{user}", f"/run/media/{user}", "/media", "/mnt"):
-            p = Path(base)
-            if p.is_dir():
-                try:
-                    roots += [c for c in p.iterdir() if c.is_dir()]
-                except OSError:
-                    pass
-    return roots
+        user = _user_name() if user is None else user
+        bases = ([f"media/{user}", f"run/media/{user}"] if user else []) + ["media", "mnt"]
+    for base in bases:
+        roots += _folders_in(top / base)
+    if system not in ("darwin", "win32"):
+        try:
+            with open(top / "proc" / "mounts", encoding="utf-8", errors="replace") as fh:
+                roots += _stick_mounts(fh.read())
+        except OSError:
+            pass
+    unique: list[Path] = []
+    for root in roots:
+        if root not in unique:
+            unique.append(root)
+    return unique
+
+
+def _is_memory_stick(root: Path) -> bool:
+    """Does this volume look like a PSP's memory stick: has it ``PSP/GAME``?"""
+    try:
+        return _named(_named(root, "PSP"), "GAME").is_dir()
+    except OSError:
+        return False
+
+
+def _sticks(roots: list[Path]) -> list[Path]:
+    return [root for root in roots if _is_memory_stick(root)]
 
 
 def find_memory_sticks() -> list[Path]:
     """Volumes that look like a PSP memory stick (they have ``PSP/GAME``)."""
-    sticks = []
-    for root in _volume_roots():
-        try:
-            if (root / "PSP" / "GAME").is_dir():
-                sticks.append(root)
-        except OSError:
-            pass
-    return sticks
+    return _sticks(_volume_roots())
 
 
 def _app_dir(game: Path) -> Path:
     """The reader's folder in ``PSP/GAME``: the old one if that is what is there."""
+    old, new = _named(game, OLD_APP_FOLDER), _named(game, APP_FOLDER)
     try:
-        if (game / OLD_APP_FOLDER).is_dir() and not (game / APP_FOLDER).exists():
-            return game / OLD_APP_FOLDER
+        if old.is_dir() and not new.exists():
+            return old
     except OSError:
         pass
-    return game / APP_FOLDER
+    return new
 
 
 def resolve_books_dir(selected: Path) -> Path:
@@ -194,12 +288,12 @@ def resolve_books_dir(selected: Path) -> Path:
     if name == "books" and selected.parent.name.lower() in app_folders:
         return selected
     if name in app_folders:
-        return selected / "books"
+        return _named(selected, "books")
     if name == "game" and selected.parent.name.lower() == "psp":
-        return _app_dir(selected) / "books"
+        return _named(_app_dir(selected), "books")
     if name == "psp":
-        return _app_dir(selected / "GAME") / "books"
-    return _app_dir(selected / "PSP" / "GAME") / "books"
+        return _named(_app_dir(_named(selected, "GAME")), "books")
+    return _named(_app_dir(_named(_named(selected, "PSP"), "GAME")), "books")
 
 
 def psp_connected(books_dir: Optional[Path]) -> bool:
@@ -219,7 +313,7 @@ def psp_connected(books_dir: Optional[Path]) -> bool:
 def reader_installed(books_dir: Path) -> bool:
     """Is the reader app in the folder that holds ``books_dir``?"""
     try:
-        return (Path(books_dir).parent / "EBOOT.PBP").is_file()
+        return _named(Path(books_dir).parent, "EBOOT.PBP").is_file()
     except OSError:
         return False
 
@@ -486,7 +580,7 @@ class Request:
 
 def read_requests(books_dir: Path) -> list[Request]:
     """What the reader wrote to ``requests.txt``: one ``id<TAB>title`` a line."""
-    path = Path(books_dir).parent / REQUESTS_FILE
+    path = _named(Path(books_dir).parent, REQUESTS_FILE)
     try:
         text = path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
@@ -504,7 +598,7 @@ def read_requests(books_dir: Path) -> list[Request]:
 
 def write_requests(books_dir: Path, requests: list[Request]) -> None:
     """Replace ``requests.txt``; an empty list removes the file."""
-    path = Path(books_dir).parent / REQUESTS_FILE
+    path = _named(Path(books_dir).parent, REQUESTS_FILE)
     if not requests:
         path.unlink(missing_ok=True)
         return

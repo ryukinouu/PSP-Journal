@@ -15,11 +15,12 @@ that lists works into a catalog to browse there:
     pro.py       Raven Suite Pro: is making catalogs switched on for this computer
     library.py   the local library, copying to a memory stick, the PSP's requests
     gui.py       the desktop application
+    display.py   the display the window opens on (Linux: X11, or XWayland)
     paths.py     where files are kept, from a checkout and as a packaged program
     console.py   terminal output for the packaged (windowed) program
 """
 
-__version__ = "1.2.1"
+__version__ = "1.3.0"
 
 # Version of the on-disk story format (docs/FORMAT.md).  The PSP reader
 # refuses bundles with a newer major format than it understands.

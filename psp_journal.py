@@ -11,6 +11,7 @@ that is connected, or the memory stick named with --send-to:
 
     python psp_journal.py https://archiveofourown.org/works/61971136
     python psp_journal.py saved_story.html --send-to E:\\
+    python psp_journal.py saved_story.html --send-to /media/$USER/PSP     (Linux; macOS: /Volumes/...)
 
 A link to a page that lists works makes a catalog for the reader's Browse
 screen, and --requests fetches the stories that were asked for there:
@@ -21,8 +22,9 @@ screen, and --requests fetches the stories that were asked for there:
 With -o the story folders are written to a folder on the computer instead
 (and, with --send-to as well, copied to the PSP from there).
 
-The same program is also packaged as a single executable that needs no Python
-(PSP-Journal.exe; see psp_journal.spec).
+The same program is also packaged so that it needs no Python (see
+psp_journal.spec): PSP-Journal.exe for Windows, PSP-Journal-linux-x86_64 for
+Linux and PSP-Journal.app for macOS.
 """
 
 from __future__ import annotations
@@ -135,6 +137,9 @@ def _cli(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     borrow_console()
+    if argv is None and sys.platform == "darwin":
+        # (older macOS gives an app started from the Finder a -psn_... argument)
+        argv = [arg for arg in sys.argv[1:] if not arg.startswith("-psn_")]
     parser = argparse.ArgumentParser(
         description="Download AO3 stories into the PSP reader's format. "
                     "With no links, opens the desktop app.")
@@ -175,6 +180,11 @@ def main(argv: list[str] | None = None) -> int:
             traceback.print_exc()
             return 1
     if not args.links and not args.requests:
+        from pspjournal import display
+        why = display.missing()
+        if why:                         # (before Tk and CustomTkinter are even loaded)
+            print(display.message(why), file=sys.stderr)
+            return 2
         from pspjournal.gui import run
         return run(Path(args.output) if args.output else None)
     return _cli(args)
