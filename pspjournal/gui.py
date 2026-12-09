@@ -48,7 +48,7 @@ from .library import (ReaderDownloadError, Request, Shelf, Story, delete_catalog
                       remove_request, resolve_books_dir, survey)
 from .paths import (CHECKOUT, FROZEN, ICON, computer_libraries, default_library, downloads_root,
                     settings_dir)
-from .pipeline import Job, parse_inputs, run_job
+from .pipeline import Job, ProRequiredError, parse_inputs, run_job
 
 APP_NAME = "PSP-Journal"
 TAGLINE = "Download stories from Archive of Our Own and read them on your PSP"
@@ -1033,7 +1033,7 @@ class App(ctk.CTk):
                 still_there=lambda: psp_connected(books))
         except CancelledError:
             raise
-        except AdultContentError as exc:
+        except (AdultContentError, ProRequiredError) as exc:
             put(("log", f"{job.label}: {exc}", "warn"))
             return None, exc
         except AO3Error as exc:

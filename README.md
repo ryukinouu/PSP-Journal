@@ -22,7 +22,7 @@ The project has two halves that meet at a small, documented file format:
 
 | | | |
 | --- | --- | --- |
-| **Downloader** | Python, desktop | Paste AO3 links into a window; it fetches each work, converts it (formatting, work skins and all) and writes it onto the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead. |
+| **Downloader** | Python, desktop | Paste AO3 links into a window; it fetches each work, converts it (formatting, work skins and all) and writes it onto the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead (Raven Suite Pro). |
 | **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, dark, light and pink themes, bookmarks, removing what you have finished, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
 
 ![The desktop downloader](docs/screenshots/downloader.png)
@@ -185,7 +185,16 @@ them.
 The PSP cannot reach AO3 by itself (its browser and its network software are
 too old for today's web), and the reader is an offline program by design.
 What it can do is show you a list that the downloader brought along, and
-remember what you picked:
+remember what you picked.
+
+Making catalogs is part of **Raven Suite Pro**, the thank-you for people who
+support the project. A supporter enters their key once on the Pro page of
+Raven Suite (the app that installs PSP-Journal). Raven Suite then keeps a
+small signed file for this computer, `%APPDATA%\Raven Suite\entitlement.json`,
+and the downloader only reads it and checks its signature (`pspjournal/pro.py`):
+nothing is sent anywhere. Stories, and the stories asked for on the PSP, download
+as always without it, and catalogs already on the PSP can still be browsed.
+
 
 1. **Make a catalog.** Paste the link of a page that lists works: a tag
    (`…/tags/Fluff/works`), a search or a filtered listing, your bookmarks, a

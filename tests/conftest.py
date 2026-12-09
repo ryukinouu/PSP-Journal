@@ -22,6 +22,15 @@ def no_real_psp(monkeypatch):
     monkeypatch.setattr(library, "find_memory_sticks", lambda: [])
 
 
+@pytest.fixture(autouse=True)
+def catalogs_are_switched_on(monkeypatch):
+    """Tests make catalogs as a supporter would: whether this computer has
+    Raven Suite Pro does not matter (tests/test_pro.py tries both ways)."""
+    from pspjournal import pipeline
+
+    monkeypatch.setattr(pipeline, "catalogs_allowed", lambda: True)
+
+
 @pytest.fixture
 def fixture_html():
     def load(name: str) -> str:

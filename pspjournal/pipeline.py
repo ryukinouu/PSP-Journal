@@ -5,6 +5,9 @@
 
 Both are written where they are read: on the PSP's memory stick.  Nothing is
 kept on the computer, unless the memory stick cannot be written to.
+
+Making a catalog is part of Raven Suite Pro (see :mod:`pspjournal.pro`);
+stories are not.
 """
 
 from __future__ import annotations
@@ -20,10 +23,20 @@ from .bundle import BundleOptions, BundleResult, write_bundle
 from .catalog import (DEFAULT_PAGES, Catalog, CatalogResult, build_catalog, describe_listing,
                       listing_url, looks_like_listing, parse_listing, write_catalog)
 from .fetch import Fetcher
+from .pro import catalogs_allowed, pro_message
 
-__all__ = ["Job", "parse_inputs", "run_job"]
+__all__ = ["Job", "ProRequiredError", "parse_inputs", "run_job"]
 
 StatusCallback = Callable[[str], None]
+
+
+class ProRequiredError(AO3Error):
+    """A catalog was asked for, and this computer has no Raven Suite Pro for it."""
+
+
+def _require_catalogs() -> None:
+    if not catalogs_allowed():
+        raise ProRequiredError(pro_message())
 
 
 @dataclass
@@ -81,7 +94,9 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
     before writing whether the PSP is where it was: a memory stick's drive
     letter may by then belong to something else, or to nothing.
 
-    Raises :class:`pspjournal.ao3.AO3Error` with a message fit to show the user.
+    Raises :class:`pspjournal.ao3.AO3Error` with a message fit to show the user:
+    :class:`ProRequiredError` for a catalog without Raven Suite Pro, before
+    anything is fetched.
     """
     say = on_status or (lambda msg: None)
     if job.error:
@@ -93,6 +108,7 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
                      fallback_root, still_there)
 
     if job.listing is not None:
+        _require_catalogs()
         fetcher = fetcher or Fetcher(on_status=say)
         catalog = build_catalog(job.listing, fetcher, pages, on_status=say, on_progress=on_progress)
         return save_catalog(catalog)
@@ -109,6 +125,7 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
         if b"blurb" in html and b'id="workskin"' not in html and b'id="preface"' not in html:
             soup = BeautifulSoup(html, "html.parser")
             if looks_like_listing(soup):
+                _require_catalogs()
                 page = parse_listing(soup)
                 catalog = Catalog(page.title, "", page.blurbs, total=page.total, pages=1,
                                   skipped=page.skipped, complete=not page.next_url)

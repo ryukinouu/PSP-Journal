@@ -12,13 +12,14 @@ that lists works into a catalog to browse there:
     bundle.py    writes meta.txt, about.txt and chNN.txt
     catalog.py   listing pages (a tag, a search, bookmarks) -> catalog files
     pipeline.py  from a pasted link or a saved file to a story folder or a catalog
+    pro.py       Raven Suite Pro: is making catalogs switched on for this computer
     library.py   the local library, copying to a memory stick, the PSP's requests
     gui.py       the desktop application
     paths.py     where files are kept, from a checkout and as a packaged program
     console.py   terminal output for the packaged (windowed) program
 """
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 # Version of the on-disk story format (docs/FORMAT.md).  The PSP reader
 # refuses bundles with a newer major format than it understands.
