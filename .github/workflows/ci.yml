@@ -48,12 +48,19 @@ jobs:
           dist/PSP-Journal.exe --self-test 2>&1 | tee try.log
           dist/PSP-Journal.exe tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
           test -f converted/The_Lighthouse_Letters/ch01.txt
-          dist/PSP-Journal.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
-          test -f converted/catalog/Works_in_Lighthouses.txt
+          # Catalogs are part of Raven Suite Pro, and this machine has none: a catalog has to be
+          # refused, with the message that says why, and nothing made.
+          if dist/PSP-Journal.exe tests/fixtures/listing_tag.html -o converted > pro.log 2>&1; then
+            cat pro.log >> try.log
+            echo "a catalog was made without Raven Suite Pro" >> try.log
+            exit 1
+          fi
+          cat pro.log >> try.log
+          grep -q "Raven Suite Pro" pro.log
+          test ! -e converted/catalog/Works_in_Lighthouses.txt
           mkdir -p stick/PSP/GAME
-          dist/PSP-Journal.exe tests/fixtures/site_oneshot.html tests/fixtures/listing_tag.html --send-to stick 2>&1 | tee -a try.log
+          dist/PSP-Journal.exe tests/fixtures/site_oneshot.html --send-to stick 2>&1 | tee -a try.log
           test -f stick/PSP/GAME/PSPJournal/books/Tea_at_Four/ch01.txt
-          test -f stick/PSP/GAME/PSPJournal/catalog/Works_in_Lighthouses.txt
       - name: Why the packaged program failed
         if: failure()
         shell: bash
