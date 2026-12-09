@@ -8,8 +8,20 @@ jobs:
   downloader:
     name: Downloader (pytest)
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      # the version this build is published under (see the release job)
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^__version__ = "\([0-9][0-9.]*\)"$/\1/p' pspjournal/__init__.py)
+          if [ -z "$version" ]; then
+            echo "::error::No line __version__ = X.Y.Z (in quotes) in pspjournal/__init__.py."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -99,11 +111,18 @@ jobs:
           name: PSPJournal
           path: dist/PSPJournal/
 
-  # Once everything above has passed on main: replace the "read-latest"
-  # pre-release in the public raven-suite-releases repository with this build,
-  # so the reader and the downloader can be had without building them (this
-  # repository is private). Raven Suite installs and updates PSP-Journal from there,
-  # and the downloader's Install reader app button fetches EBOOT.PBP from there.
+  # Once everything above has passed on main: publish this build in the public
+  # raven-suite-releases repository, so the reader and the downloader can be had
+  # without building them (this repository is private).
+  #
+  # "read-latest", a pre-release, is replaced by every build: the downloader's
+  # Install reader app button fetches EBOOT.PBP from there, and so do links to
+  # the latest build.
+  #
+  # "read-vX.Y.Z" is made once, by the first build that carries the version
+  # X.Y.Z (__version__ in pspjournal/__init__.py): Raven Suite installs and
+  # updates PSP-Journal from the newest of these and shows its version. So a
+  # change reaches Raven Suite's users when the version is raised.
   #
   # Needs the secret RELEASES_TOKEN: a fine-grained token with Contents: read and
   # write on ryukinouu/raven-suite-releases only.
@@ -133,13 +152,28 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           GH_REPO: ryukinouu/raven-suite-releases
+          VERSION: ${{ needs.downloader.outputs.version }}
+          FILES: >-
+            PSP-Journal.exe is the downloader for Windows; it needs no Python, and its Install reader
+            app button puts the reader on the PSP for you. To do that by hand, unzip PSPJournal.zip into
+            PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing PSP/GAME/PSPJournal/ folder).
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::The RELEASES_TOKEN secret is not set, so this build cannot be published to $GH_REPO."
             exit 1
           fi
-          # the tag lives in the releases repository, on its own main branch
+          if [ -z "$VERSION" ]; then
+            echo "::error::The version of this build is not known, so it cannot be published under one."
+            exit 1
+          fi
+          # the tags live in the releases repository, on its own main branch
           gh release delete read-latest --yes --cleanup-tag || true
           gh release create read-latest PSP-Journal.exe PSPJournal.zip PSPJournal/EBOOT.PBP \
             --prerelease --title "PSP-Journal latest build" \
-            --notes "Built automatically from commit $GITHUB_SHA after all tests passed. PSP-Journal.exe is the downloader for Windows; it needs no Python, and its Install reader app button puts the reader on the PSP for you. To do that by hand, unzip PSPJournal.zip into PSP/GAME/ on the Memory Stick (or copy EBOOT.PBP into an existing PSP/GAME/PSPJournal/ folder)."
+            --notes "Built automatically from commit $GITHUB_SHA after all tests passed. $FILES"
+          if gh release view "read-v$VERSION" > /dev/null 2>&1; then
+            echo "::notice title=PSP-Journal $VERSION is already published::This build went to read-latest only. Raise __version__ in pspjournal/__init__.py to publish a change to Raven Suite's users."
+          else
+            gh release create "read-v$VERSION" PSP-Journal.exe PSPJournal.zip PSPJournal/EBOOT.PBP \
+              --latest=false --title "PSP-Journal $VERSION" --notes "$FILES"
+          fi
