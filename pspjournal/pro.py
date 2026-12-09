@@ -244,8 +244,9 @@ def pro_message() -> str:
     found = _this_computer()
     start = "Catalogs are part of Raven Suite Pro, the thank-you for people who support the project. "
     if found.why == "expired":
-        return start + ("This computer's Pro needs renewing: open Raven Suite once while the computer "
-                        "is online, then try again.")
+        return start + ("Raven Suite has not been able to check this computer's licence key for 30 "
+                        "days, so Pro is paused: open Raven Suite once while the computer is online, "
+                        "then try again.")
     if found.why != "missing" and not found.has(CATALOGS):
         return start + ("Raven Suite's Pro on this computer could not be confirmed: open Raven Suite, "
                         "look at its Pro page, then try again.")

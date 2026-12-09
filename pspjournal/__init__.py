@@ -19,7 +19,7 @@ that lists works into a catalog to browse there:
     console.py   terminal output for the packaged (windowed) program
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 # Version of the on-disk story format (docs/FORMAT.md).  The PSP reader
 # refuses bundles with a newer major format than it understands.

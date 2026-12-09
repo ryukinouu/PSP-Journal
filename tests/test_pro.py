@@ -127,7 +127,7 @@ def test_this_computer(monkeypatch, tmp_path):
     (folder / "entitlement.json").write_text(VALID, encoding="utf-8")
     monkeypatch.setattr(pro.time, "time", lambda: EXPIRES + 1)
     assert not pro.catalogs_allowed()
-    assert "needs renewing" in pro.pro_message()
+    assert "so Pro is paused" in pro.pro_message()
     monkeypatch.setattr(pro, "_machine_guid", lambda: None)            # not Windows
     assert not pro.catalogs_allowed()
 
