@@ -250,6 +250,16 @@ jobs:
         run: |
           set -o pipefail
           make -k -C psp_reader dist 2>&1 | tee build.log
+      # The downloader reads "PSP-Journal X.Y.Z" in a PSP's reader to tell whether it is older
+      # than its own version (and so has to be updated): the build has to say it.
+      - name: The reader names its version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^__version__ = "\([0-9][0-9.]*\)"$/\1/p' pspjournal/__init__.py)
+          if ! grep -aq "PSP-Journal $version" dist/PSPJournal/EBOOT.PBP; then
+            echo "::error::dist/PSPJournal/EBOOT.PBP does not name itself PSP-Journal $version."
+            exit 1
+          fi
       - name: First errors of a failed build
         if: failure()
         shell: bash

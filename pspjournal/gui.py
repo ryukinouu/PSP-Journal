@@ -51,9 +51,9 @@ from .display import (NoDisplayError, desktop_scale, message as no_display_messa
                       xft_dpi)
 from .fetch import CancelledError, Fetcher
 from .library import (ReaderDownloadError, Request, Shelf, Story, delete_catalog, delete_story,
-                      download_reader, downloaded_reader, find_eboot, find_memory_sticks,
+                      downloaded_reader, fetch_reader, find_eboot, find_memory_sticks,
                       install_reader, move_catalog, move_to_psp, psp_connected, read_requests,
-                      remove_request, resolve_books_dir, survey)
+                      reader_version, remove_request, resolve_books_dir, survey, version_tuple)
 from .paths import (CHECKOUT, FROZEN, ICON, computer_libraries, default_library, downloads_root,
                     settings_dir)
 from .pipeline import Job, ProRequiredError, parse_inputs, run_job
@@ -464,6 +464,7 @@ class App(ctk.CTk):
         self._connected = False
         self._requests: list[Request] = []          # what the PSP asks for (requests.txt)
         self._announced: list[str] = []             # ... and the ones the log has mentioned
+        self._reader_updates: set[tuple] = set()    # readers updated (or tried) this session
 
         self.grid_columnconfigure(0, weight=5, uniform="cols")
         self.grid_columnconfigure(1, weight=6, uniform="cols")
@@ -726,6 +727,8 @@ class App(ctk.CTk):
             text = f"Stories are kept in  {self._books_dir}"
             if not self._shelf.reader:
                 text += "\nThe reader app is not on it yet: press Install reader app."
+            elif self._shelf.reader_version:
+                text += f"\nReader app {_dotted(self._shelf.reader_version)}"
         elif self._books_dir is None:
             text = f"{HOW_TO_CONNECT.replace('Connect it', 'Connect your PSP')} - or choose a folder."
         else:
@@ -851,6 +854,29 @@ class App(ctk.CTk):
         self._show_psp_state()
         self._update_buttons()
         self.after(30, lambda: self._on_list_resize(None))
+        self._update_reader(shelf)
+
+    def _update_reader(self, shelf: Shelf) -> None:
+        """Bring the reader on the PSP up to this version of the program, by itself.
+
+        Only a reader that is there and older is replaced: one that is missing
+        is installed with the button, and a newer one (from a newer copy of
+        this program) is left alone.  Each reader is tried once a session, so
+        a failed download is not tried over and over.  While something else is
+        being written this waits: the library is listed again when that ends.
+        """
+        books, old = self._books_dir, shelf.reader_version
+        if not (shelf.connected and shelf.reader and old and books is not None):
+            return
+        if old >= version_tuple(__version__) or self._busy():
+            return
+        key = (str(books), old)
+        if key in self._reader_updates:
+            return
+        self._reader_updates.add(key)
+        self.log(f"The reader app on the PSP is version {_dotted(old)}: updating it to {__version__}…",
+                 "muted")
+        self._run(lambda: self._reader_worker(books, update_from=old))
 
     def _on_list_resize(self, _event) -> None:
         width = int(self.story_list.winfo_width() / self._scale())
@@ -1047,7 +1073,7 @@ class App(ctk.CTk):
         # any PSP program.
         eboot = None if FROZEN else find_eboot(CHECKOUT)
         if eboot is None:
-            # nothing built on this machine: fetch the latest released build
+            # nothing built on this machine: fetch the released build
             self._run(lambda: self._reader_worker(books))
             return
         try:
@@ -1228,28 +1254,44 @@ class App(ctk.CTk):
         put(("refresh",))
         put(("finished", ""))
 
-    def _reader_worker(self, books: Path) -> None:
+    def _reader_worker(self, books: Path, update_from: Optional[tuple[int, ...]] = None) -> None:
+        """Install the reader released with this version; ``update_from`` replaces an older one."""
         put = self._events.put
-        put(("status", "Downloading the reader app…"))
-        try:
-            eboot = download_reader(downloads_root())
-        except ReaderDownloadError as exc:
-            eboot = downloaded_reader(downloads_root())
-            if eboot is None:
-                put(("log", f"Could not download the reader app: {exc}.", "bad"))
-                put(("finished", ""))
-                return
-            put(("log", f"Could not check for a newer reader app ({exc}); "
-                        "installing the one downloaded earlier.", "warn"))
+        put(("status", "Updating the reader app…" if update_from else "Downloading the reader app…"))
+        # run from the source, a reader built here is the one that goes with it
+        eboot = None if FROZEN else find_eboot(CHECKOUT)
+        if eboot is None:
+            try:
+                eboot = fetch_reader(downloads_root(), __version__)
+            except ReaderDownloadError as exc:
+                eboot = downloaded_reader(downloads_root())
+                if eboot is None:
+                    put(("log", f"Could not download the reader app: {exc}.", "bad"))
+                    put(("finished", ""))
+                    return
+                put(("log", f"Could not check for a newer reader app ({exc}); "
+                            "using the one downloaded earlier.", "warn"))
+        new = reader_version(eboot)
+        if update_from and (new is None or new <= update_from):
+            put(("log", f"There is no newer reader app than the PSP's {_dotted(update_from)} "
+                        "to put on it yet.", "muted"))
+            put(("finished", ""))
+            return
         try:
             target = install_reader(eboot, books)
         except OSError as exc:
             put(("log", f"Could not install the reader: {exc.strerror or exc}", "bad"))
             put(("finished", ""))
             return
-        put(("log", f"Reader installed: {target}", "ok"))
+        if update_from:
+            put(("log", f"The reader app on the PSP is updated to {_dotted(new)}. "
+                        "Its stories, bookmarks and settings are kept.", "ok"))
+            done = "Reader app updated"
+        else:
+            put(("log", f"Reader installed: {target}", "ok"))
+            done = "Reader app installed"
         put(("refresh",))
-        put(("finished", "Reader app installed"))
+        put(("finished", done))
 
     # -- UI thread: apply events -------------------------------------------
 
@@ -1293,6 +1335,11 @@ class App(ctk.CTk):
     def destroy(self) -> None:
         self._closing.set()                         # (the thread that watches for the PSP)
         super().destroy()
+
+
+def _dotted(version: tuple[int, ...]) -> str:
+    """``(1, 4, 0)`` as ``1.4.0``."""
+    return ".".join(str(part) for part in version)
 
 
 def _shorten(text: str, limit: int) -> str:

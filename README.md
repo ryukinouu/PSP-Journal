@@ -67,10 +67,19 @@ python psp_journal.py               # opens the app
 **2. The reader.** Connect the PSP with its USB cable and choose **USB
 Connection** in its Settings menu (or pick an emulator's memory stick
 folder). The downloader notices it by itself. Press **Install reader app**:
-it fetches the
-[latest build](https://github.com/ryukinouu/raven-suite-releases/releases/tag/read-latest)
+it fetches the reader released with this version of the downloader
+([`read-vX.Y.Z`](https://github.com/ryukinouu/raven-suite-releases/releases))
 and puts it in place. (Run from the source, it installs the reader you have
 [built yourself](#building-the-reader) if there is one.)
+
+After that the reader keeps up by itself: whenever the downloader sees a PSP
+whose reader is older than the downloader, it puts the new reader on it,
+and says so in its activity log. The stories, bookmarks and settings on the
+PSP stay as they are, and a cable pulled half-way leaves the old reader in
+place. The reader carries the downloader's version (`APP_VERSION` in
+`psp_reader/src/common.h` and `__version__` are raised together; the tests
+check it), and the version shown in the reader's options panel is how the
+downloader tells which one a PSP has.
 
 **3.** Paste a story's link and press **Download to PSP**. That is the whole
 workflow; the sections below are the details.
@@ -430,8 +439,7 @@ story's folder by hand removes the story.
 The reader appears under **Game → Memory Stick** as *PSP-Journal*. It works
 from whichever folder its `EBOOT.PBP` is in, so a Memory Stick that has
 `PSP/GAME/AO3Reader/` from before the project was renamed keeps that folder:
-the downloader goes on writing there, and **Install reader app** updates the
-reader in it.
+the downloader goes on writing there, and updates the reader in it.
 
 ### Trying it in an emulator
 

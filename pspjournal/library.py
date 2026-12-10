@@ -42,10 +42,11 @@ from .catalog import CATALOG_FOLDER, CatalogInfo, list_catalogs
 __all__ = ["Story", "list_stories", "Shelf", "survey", "find_memory_sticks", "resolve_books_dir",
            "psp_connected", "reader_installed", "free_space", "find_work",
            "send_to_psp", "move_to_psp", "delete_story", "find_eboot", "install_reader",
-           "download_reader", "downloaded_reader", "ReaderDownloadError",
+           "download_reader", "downloaded_reader", "fetch_reader", "reader_version", "reader_path",
+           "ReaderDownloadError", "version_tuple",
            "Request", "read_requests", "write_requests", "remove_request",
            "send_catalog", "send_catalogs", "move_catalog", "delete_catalog",
-           "APP_FOLDER", "OLD_APP_FOLDER", "READER_URL", "REQUESTS_FILE"]
+           "APP_FOLDER", "OLD_APP_FOLDER", "READER_URL", "READER_RELEASE_URL", "REQUESTS_FILE"]
 
 APP_FOLDER = "PSPJournal"
 # The reader's folder when the project was AO3-PSP.  A memory stick that has
@@ -59,7 +60,14 @@ REQUESTS_FILE = "requests.txt"
 # downloads (this repository is private, so its own releases cannot be downloaded
 # by anyone else).
 READER_URL = "https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/EBOOT.PBP"
+# The reader released together with a version of this program.  The reader
+# carries the same version (psp_reader/src/common.h; the tests hold them equal).
+READER_RELEASE_URL = ("https://github.com/ryukinouu/raven-suite-releases/releases/download/"
+                      "read-v{version}/EBOOT.PBP")
 PBP_MAGIC = b"\0PBP"
+# How a reader names itself in its options panel, which every version has done:
+# "PSP-Journal 1.4.0", and "AO3 Reader 1.0.0" before the project was renamed.
+_READER_MARK = re.compile(rb"(?:PSP-Journal|AO3 Reader) (\d{1,4})\.(\d{1,4})\.(\d{1,4})")
 
 
 @dataclass
@@ -310,12 +318,47 @@ def psp_connected(books_dir: Optional[Path]) -> bool:
         return False
 
 
+def reader_path(books_dir: Path) -> Path:
+    """Where the reader app is (or goes): ``EBOOT.PBP`` in the folder that holds ``books_dir``."""
+    return _named(Path(books_dir).parent, "EBOOT.PBP")
+
+
 def reader_installed(books_dir: Path) -> bool:
     """Is the reader app in the folder that holds ``books_dir``?"""
     try:
-        return _named(Path(books_dir).parent, "EBOOT.PBP").is_file()
+        return reader_path(books_dir).is_file()
     except OSError:
         return False
+
+
+def version_tuple(version: str) -> tuple[int, ...]:
+    """``"1.4.0"`` as ``(1, 4, 0)``, for comparing versions."""
+    return tuple(int(part) for part in version.split("."))
+
+
+_versions: dict[tuple, Optional[tuple[int, ...]]] = {}
+
+
+def reader_version(eboot: Path) -> Optional[tuple[int, ...]]:
+    """The version of the reader in ``eboot``, as ``(1, 4, 0)``.
+
+    Read from the name and version the reader shows in its options panel.
+    None if the file has no such mark (it is not this reader) or cannot be
+    read.  A memory stick is slow and the file is several megabytes, so the
+    answer is remembered for as long as the file's size and time stay the same.
+    """
+    try:
+        info = os.stat(eboot)
+        key = (_key(Path(eboot)), info.st_size, info.st_mtime_ns)
+        if key in _versions:
+            return _versions[key]
+        data = Path(eboot).read_bytes()
+    except OSError:
+        return None
+    match = _READER_MARK.search(data)
+    version = tuple(int(part) for part in match.groups()) if match else None
+    _versions[key] = version
+    return version
 
 
 def free_space(books_dir: Path) -> Optional[int]:
@@ -339,6 +382,7 @@ class Shelf:
     catalogs: list[CatalogInfo] = field(default_factory=list)
     free: Optional[int] = None                      # bytes left on the memory stick
     reader: bool = True                             # the reader app is on it
+    reader_version: Optional[tuple[int, ...]] = None  # its version, when that can be told
     waiting_stories: list[Story] = field(default_factory=list)
     waiting_catalogs: list[CatalogInfo] = field(default_factory=list)
 
@@ -369,6 +413,8 @@ def survey(books: Optional[Path], folders: list[Path]) -> Shelf:
         shelf.catalogs = _catalogs(books.parent)
         shelf.free = free_space(books)
         shelf.reader = reader_installed(books)
+        if shelf.reader:
+            shelf.reader_version = reader_version(reader_path(books))
         # (somebody may have made the PSP's own folder their library folder)
         here = {_key(books), _key(books.parent)}
     seen: set[str] = set()
@@ -632,7 +678,14 @@ def find_eboot(project_root: Path) -> Optional[Path]:
 
 
 class ReaderDownloadError(Exception):
-    """The released reader could not be fetched; the message says why."""
+    """The released reader could not be fetched; the message says why.
+
+    ``status`` is the web server's answer when there was one (404: no such release).
+    """
+
+    def __init__(self, message: str, status: Optional[int] = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def _http_get(url: str) -> bytes:
@@ -645,7 +698,8 @@ def _http_get(url: str) -> bytes:
     except requests.RequestException as exc:
         raise ReaderDownloadError("no connection to the download site") from exc
     if response.status_code != 200:
-        raise ReaderDownloadError(f"the download site answered {response.status_code}")
+        raise ReaderDownloadError(f"the download site answered {response.status_code}",
+                                  status=response.status_code)
     return response.content
 
 
@@ -676,11 +730,38 @@ def download_reader(project_root: Path, get: Callable[[str], bytes] = _http_get,
     return target
 
 
+def fetch_reader(project_root: Path, version: str, get: Callable[[str], bytes] = _http_get) -> Path:
+    """Fetch the reader released with ``version`` of this program (``read-vX.Y.Z``).
+
+    A version with no release yet (a build that was not published) takes the
+    latest build instead.
+    """
+    try:
+        return download_reader(project_root, get, READER_RELEASE_URL.format(version=version))
+    except ReaderDownloadError as exc:
+        if exc.status != 404:
+            raise
+    return download_reader(project_root, get, READER_URL)
+
+
 def install_reader(eboot: Path, books_dir: Path) -> Path:
-    """Copy the reader app next to the books folder (``.../PSPJournal/EBOOT.PBP``)."""
+    """Copy the reader app next to the books folder (``.../PSPJournal/EBOOT.PBP``).
+
+    The new reader is written beside the old one first and only then put in
+    its place, so a cable pulled half-way leaves the old reader working.
+    """
     app_dir = Path(books_dir).parent
     app_dir.mkdir(parents=True, exist_ok=True)
     Path(books_dir).mkdir(exist_ok=True)
-    target = app_dir / "EBOOT.PBP"
-    shutil.copyfile(eboot, target)
+    target = reader_path(books_dir)
+    partial = app_dir / "EBOOT.PBP.part"
+    try:
+        shutil.copyfile(eboot, partial)
+        os.replace(partial, target)
+    except OSError:
+        try:
+            partial.unlink()
+        except OSError:
+            pass
+        raise
     return target
