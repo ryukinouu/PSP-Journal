@@ -23,7 +23,7 @@ The project has two halves that meet at a small, documented file format:
 | | | |
 | --- | --- | --- |
 | **Downloader** | Python, desktop | Paste AO3 links into a window; it fetches each work, converts it (formatting, work skins and all) and writes it onto the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead (Raven Suite Pro). |
-| **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, dark, light and pink themes, bookmarks, removing what you have finished, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
+| **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, eight themes and six reading fonts, bookmarks, removing what you have finished, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
 
 ![The desktop downloader](docs/screenshots/downloader.png)
 
@@ -299,12 +299,12 @@ story is a short original one that ships with the tests.
 | L / R | Page up / down | Previous / next page |
 | ✕ | Open | Next page |
 | ○ | Back | Back to the chapter list (saves your place) |
-| △ | Next theme: dark, light, pink | Next theme: dark, light, pink |
+| △ | Next theme (its name is shown) | Next theme (its name is shown) |
 | □ | Library: Browse | Text size: small, medium, large, extra large |
 | D-pad ← → | | Previous / next chapter (press twice) |
 | Analog stick | | Scroll smoothly, at any speed |
 | START | Library: remove the story | Save your place now |
-| SELECT | Options | Options: theme, text size, serif or sans |
+| SELECT | Options | Options: theme, text size, font |
 | HOME | Quit (saves your place) | Quit (saves your place) |
 
 - **Removing a story** is START on it in the library. The reader names the
@@ -321,15 +321,56 @@ story is a short original one that ships with the tests.
   bubble or short note moves to the next page instead of being cut in half,
   and a heading is never left alone at the bottom. L always takes you back
   to exactly the page R came from.
-- **Dark mode** is Raven Suite's ink, blue-black with soft white text;
-  **light mode** is paper; **pink mode** is rose paper with plum ink, and
-  little hearts in the bars, the toasts and the breaks between scenes.
-  Authors' colours are kept, and adjusted when they would be unreadable on
-  the current background.
 - The screen is kept awake while you read, and allowed to sleep if you put
   the PSP down for ten minutes.
 
 ![START in the library: the reader asks before it removes a story](docs/screenshots/reader-remove.png)
+
+### Themes and fonts
+
+△ goes round eight themes and names each one as it comes; the options panel
+(SELECT) has them too, with the text size and the font. The reader remembers
+all three.
+
+| | |
+| --- | --- |
+| ![Reading in the sepia theme](docs/screenshots/reader-sepia.png) | ![Reading in the forest theme](docs/screenshots/reader-forest.png) |
+| ![Reading in the dusk theme](docs/screenshots/reader-dusk.png) | ![Reading in the night theme](docs/screenshots/reader-night.png) |
+
+- **Dark**: Raven Suite's ink, blue-black with soft white text.
+- **Light**: paper.
+- **Pink**: rose paper with plum ink, and little hearts in the bars, the
+  toasts and the breaks between scenes.
+- **Sepia**: warm cream paper with brown ink, easy on the eyes for long
+  sessions.
+- **Forest**: pale sage paper with deep green ink, and leaves.
+- **Dusk**: deep violet with lavender-white text, and a crescent moon.
+- **Night**: true black with dim amber text, for reading in bed with the
+  lights off. Bright colours (buttons, authors' colours) are toned down
+  with it, and its ornament is a small star.
+- **High contrast**: white on black, with yellow for what is selected.
+
+In every theme the text is at least 7:1 against its page and the secondary
+text at least 4.5:1. Authors' colours are kept, and adjusted when they would
+be unreadable on the current background.
+
+There are six reading fonts, each with regular, bold, italic and bold
+italic:
+
+| Font | Typeface | What it is like |
+| --- | --- | --- |
+| Serif | Literata | The default: a book face made for screens |
+| Sans | Atkinson Hyperlegible Next | Letters made to be told apart at a glance |
+| Classic | Charis SIL | A traditional book face, drawn for low-resolution printers and fully hinted, so it is crisp on the PSP's screen |
+| Slab | Bitter | Sturdy slab serifs, dark and even on the page |
+| Rounded | Nunito | A soft, round sans |
+| Dyslexic | OpenDyslexic | Heavy-bottomed, widely spaced letters for readers with dyslexia; set a little smaller, with more room between lines |
+
+| | |
+| --- | --- |
+| ![Reading in the Classic font](docs/screenshots/reader-font-classic.png) | ![Reading in the Slab font](docs/screenshots/reader-font-slab.png) |
+| ![Reading in the Rounded font](docs/screenshots/reader-font-rounded.png) | ![Reading in the Dyslexic font](docs/screenshots/reader-font-dyslexic.png) |
+| ![Reading in the high-contrast theme](docs/screenshots/reader-contrast.png) | ![Reading in the Sans font](docs/screenshots/reader-font-sans.png) |
 
 ### Browse
 
@@ -363,7 +404,7 @@ ms0:/                              (the Memory Stick)
     └── GAME/
         └── PSPJournal/
             ├── EBOOT.PBP          the reader; fonts are built in
-            ├── settings.dat       created by the reader (theme, text size)
+            ├── settings.dat       created by the reader (theme, text size, font)
             ├── requests.txt       created by the reader (stories you asked for)
             ├── books/
             │   ├── Bellflower/
@@ -518,8 +559,10 @@ reading view at that range of the catalog file, so summaries and tags get
 everything chapters have (wrapping, text sizes, themes, paging) without a
 second renderer.
 
-**Fonts are compiled into the executable** (`src/assets.S`), about 1.4 MB
-for eleven faces, so `EBOOT.PBP` is the entire install.
+**Fonts are compiled into the executable** (`src/assets.S`), about 2.6 MB
+for twenty-seven faces, so `EBOOT.PBP` is the entire install. Switching
+fonts opens the new ones straight from memory; with the chapter laid out
+again, that takes about a tenth of a second at most.
 
 **The engine is testable off-device.** The layout engine takes glyph widths
 through a callback and has no SDL or PSP dependency; its unit tests use a
@@ -612,13 +655,20 @@ artwork) is released under the [GPL-3.0-or-later licence](LICENSE). The fonts ar
 people's work and keep their own licences.
 
 The reader embeds subsets of the following typefaces, renamed as their
-licences ask of modified versions. The licence texts are in
+licences ask of modified versions (their licences reserve the names Charis,
+SIL, Bitter Pro and OpenDyslexic, so the reader calls those Classic, Slab
+and Dyslexic).
+The licence texts are in
 [`psp_reader/assets/fonts/licenses`](psp_reader/assets/fonts/licenses).
 
 | Embedded as | From | Licence |
 | --- | --- | --- |
 | Reader Serif | [Literata](https://github.com/googlefonts/literata) | SIL OFL 1.1 |
 | Reader Sans | [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) | SIL OFL 1.1 |
+| Reader Classic | [Charis SIL](https://software.sil.org/charis/) | SIL OFL 1.1 |
+| Reader Slab | [Bitter](https://github.com/solmatas/BitterPro) | SIL OFL 1.1 |
+| Reader Rounded | [Nunito](https://github.com/googlefonts/nunito) | SIL OFL 1.1 |
+| Reader Dyslexic | [OpenDyslexic](https://opendyslexic.org) | SIL OFL 1.1 |
 | Reader Mono | Atkinson Hyperlegible Mono | SIL OFL 1.1 |
 | Reader Symbols | [DejaVu Sans](https://dejavu-fonts.github.io) | Bitstream Vera / DejaVu licence |
 | Reader Emoji | [Noto Emoji](https://github.com/googlefonts/noto-emoji) | SIL OFL 1.1 |

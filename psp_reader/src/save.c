@@ -114,7 +114,7 @@ void settings_defaults(Settings *s)
     memset(s, 0, sizeof(*s));
     s->theme = THEME_DARK;
     s->text_size = 1;       /* medium */
-    s->family = 0;          /* serif */
+    s->family = FAMILY_SERIF;
 }
 
 void settings_load(Settings *s, const char *root)
@@ -129,7 +129,8 @@ void settings_load(Settings *s, const char *root)
      * from a later build than this one still reads as light */
     s->theme = buf[6] < THEME_COUNT ? buf[6] : THEME_LIGHT;
     s->text_size = MIN(buf[7], TEXT_SIZE_COUNT - 1);
-    s->family = buf[8] ? 1 : 0;
+    /* likewise a font family: 0 was serif and anything else sans */
+    s->family = buf[8] < FAMILY_COUNT ? buf[8] : FAMILY_SANS;
     memcpy(s->last_story, buf + 20, sizeof(s->last_story));
     s->last_story[sizeof(s->last_story) - 1] = '\0';
 }
@@ -143,7 +144,7 @@ bool settings_save(const Settings *s, const char *root)
     if (!path[0]) return false;
     buf[6] = (uint8_t)CLAMP(s->theme, 0, THEME_COUNT - 1);
     buf[7] = (uint8_t)s->text_size;
-    buf[8] = (uint8_t)s->family;
+    buf[8] = (uint8_t)CLAMP(s->family, 0, FAMILY_COUNT - 1);
     memcpy(buf + 20, s->last_story, strlen(s->last_story));
     return write_record(path, "AO3C", buf, sizeof(buf));
 }

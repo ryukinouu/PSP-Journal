@@ -54,8 +54,6 @@
 
 static const int text_sizes[TEXT_SIZE_COUNT] = {14, 16, 18, 20};
 static const char *const text_size_names[TEXT_SIZE_COUNT] = {"Small", "Medium", "Large", "Extra large"};
-/* the themes, as the scripted run's record of each stop names them */
-static const char *const theme_words[THEME_COUNT] = {"dark", "light", "pink"};
 
 enum {
     SCREEN_LOADING,
@@ -243,6 +241,17 @@ static void appendf(char *out, size_t cap, const char *fmt, ...)
     va_end(args);
 }
 
+/* ", name" in lower case: how the record of a scripted run names a theme or a font. */
+static void append_name(char *out, size_t cap, const char *name)
+{
+    size_t used = strlen(out);
+
+    appendf(out, cap, ", %s", name);
+    for (char *p = out + used; *p; p++) {
+        if (*p >= 'A' && *p <= 'Z') *p = (char)(*p - 'A' + 'a');
+    }
+}
+
 static bool is_requested(const App *a, const CatalogWork *w)
 {
     return requests_find(&a->requests, w->id) >= 0;
@@ -305,6 +314,7 @@ static void describe_screen(const App *a, bool exact, char *out, size_t cap)
             appendf(out, cap, "chapter %d", a->chapter + 1);
         describe_position(a, exact, out, cap);
         appendf(out, cap, ", %d px", text_sizes[a->settings.text_size]);
+        append_name(out, cap, font_family_name(a->settings.family));
         break;
     case SCREEN_BROWSE:
         if (a->catalogs.count == 0)
@@ -323,12 +333,13 @@ static void describe_screen(const App *a, bool exact, char *out, size_t cap)
                 work_state(a, &a->catalog.works[a->work]));
         describe_position(a, exact, out, cap);
         appendf(out, cap, ", %d px", text_sizes[a->settings.text_size]);
+        append_name(out, cap, font_family_name(a->settings.family));
         break;
     default:
         appendf(out, cap, "loading");
         break;
     }
-    appendf(out, cap, ", %s", theme_words[CLAMP(a->settings.theme, 0, THEME_COUNT - 1)]);
+    append_name(out, cap, theme.name);
     if (a->options_open) appendf(out, cap, ", options open");
     if (a->confirm == CONFIRM_STORY) appendf(out, cap, ", asking to remove the story");
     if (a->confirm == CONFIRM_CATALOG) appendf(out, cap, ", asking to remove the catalog");
@@ -359,11 +370,16 @@ static void save_shot(App *a, const Canvas *c)
 
 static bool apply_fonts(App *a)
 {
+    uint32_t started = SDL_GetTicks(), opened;
     bool ok = fonts_set_reading(a->settings.family, text_sizes[a->settings.text_size]);
 
+    opened = SDL_GetTicks();
     reader_configure(&a->reader);
     if (ok && a->reader.open) ok = reader_relayout(&a->reader);
     a->last_target = a->reader.target;
+    app_log(a, "fonts: %s at %d px, opened in %u ms, laid out in %u ms, heap %ld",
+            font_family_name(a->settings.family), text_sizes[a->settings.text_size],
+            (unsigned)(opened - started), (unsigned)(SDL_GetTicks() - opened), platform_heap_used());
     return ok;
 }
 
@@ -904,7 +920,7 @@ static void handle_options(App *a, const Input *in)
         switch (a->options_sel) {
         case 0: set_theme(a, a->settings.theme + dir); break;
         case 1: set_text_size(a, a->settings.text_size + dir); break;
-        default: set_family(a, a->settings.family == FAMILY_SERIF ? FAMILY_SANS : FAMILY_SERIF); break;
+        default: set_family(a, (a->settings.family + dir + FAMILY_COUNT) % FAMILY_COUNT); break;
         }
     }
     if (in->repeat) a->dirty = true;
@@ -921,7 +937,11 @@ static void handle_input(App *a, const Input *in)
         handle_confirm(a, in);
         return;
     }
-    if (in->pressed & BTN_TRIANGLE) set_theme(a, a->settings.theme + 1);
+    if (in->pressed & BTN_TRIANGLE) {
+        /* there are a good few: say which one this is */
+        set_theme(a, a->settings.theme + 1);
+        ui_toast(theme.name, a->now, 1000);
+    }
     if (in->pressed & BTN_SELECT) {
         a->options_open = true;
         a->options_sel = 0;
@@ -1264,7 +1284,7 @@ static void draw_options(App *a, Canvas *c)
 
     values[0] = theme.name;
     values[1] = text_size_names[a->settings.text_size];
-    values[2] = a->settings.family == FAMILY_SERIF ? "Serif" : "Sans";
+    values[2] = font_family_name(a->settings.family);
 
     gfx_blend_rect(c, 0, 0, SCREEN_W, SCREEN_H, theme.scrim, 150);
     ui_panel(c, x, y, w, h, 12, theme.panel, theme.outline);

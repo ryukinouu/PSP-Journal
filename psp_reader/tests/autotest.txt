@@ -45,9 +45,10 @@ tap down
 wait 30
 shot 06_scrolled_three_lines
 
-# light theme, larger text, options panel
+# light theme, larger text, options panel (the theme's name is shown for a
+# moment: wait for it to go)
 tap triangle
-wait 10
+wait 70
 shot 07_reading_light
 tap square
 wait 30
@@ -74,12 +75,28 @@ shot 11_next_chapter_prompt
 tap right
 wait 40
 shot 12_messages_light
-# the theme key goes round: light, pink, dark
+# the theme key goes round: light, pink, sepia, forest, dusk, night, high
+# contrast and dark.  Authors' colours (the bubbles) in each
 tap triangle
 wait 10
 shot 12a_messages_pink
 tap triangle
-wait 10
+wait 70
+shot 12b_messages_sepia
+tap triangle
+wait 70
+shot 12c_messages_forest
+tap triangle
+wait 70
+shot 12d_messages_dusk
+tap triangle
+wait 70
+shot 12e_messages_night
+tap triangle
+wait 70
+shot 12f_messages_contrast
+tap triangle
+wait 70
 shot 13_messages_dark
 tap r
 wait 30
@@ -169,7 +186,7 @@ shot 31_library_again
 # the pink theme: the library, the chapter list and a page
 tap triangle
 tap triangle
-wait 10
+wait 70
 shot 32_library_pink
 tap cross
 wait 20
@@ -180,14 +197,103 @@ tap cross
 wait 30
 shot 34_reading_pink
 
-# back to the library, in the dark theme.  START asks before it removes the
-# story; circle keeps it
+# the same page in the themes after pink, and round to dark again
+tap triangle
+wait 70
+shot 34a_reading_sepia
+tap triangle
+wait 70
+shot 34b_reading_forest
+tap triangle
+wait 70
+shot 34c_reading_dusk
+tap triangle
+wait 70
+shot 34d_reading_night
+tap triangle
+wait 70
+shot 34e_reading_contrast
+tap select
+wait 10
+shot 34f_options_contrast
+tap select
+tap triangle
+wait 70
+
+# and in each font: SELECT, down to Font, right, SELECT again
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34g_reading_sans
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34h_reading_classic
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34i_reading_slab
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34j_reading_rounded
+tap select
+tap down
+tap down
+tap right
+wait 10
+shot 34k_options_dyslexic
+tap select
+wait 30
+shot 34l_reading_dyslexic
+# after the last font comes the first
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34m_reading_serif
+
+# back to the library, and round the themes there once more: each one says
+# its name as it comes
 tap circle
 wait 10
 tap circle
 wait 20
 tap triangle
+tap triangle
+tap triangle
 wait 10
+shot 34n_library_sepia
+tap triangle
+wait 10
+shot 34o_library_forest
+tap triangle
+wait 10
+shot 34p_library_dusk
+tap triangle
+wait 10
+shot 34q_library_night
+tap triangle
+wait 10
+shot 34r_library_contrast
+tap triangle
+wait 70
+
+# START asks before it removes the story; circle keeps it
 tap start
 wait 10
 shot 35_remove_story

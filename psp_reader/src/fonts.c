@@ -13,14 +13,15 @@
 /* ---- embedded font files (src/assets.S) ---------------------------------- */
 
 #define DECLARE_BLOB(name) extern const uint8_t name[], name##_end[]
-DECLARE_BLOB(font_serif_regular);
-DECLARE_BLOB(font_serif_bold);
-DECLARE_BLOB(font_serif_italic);
-DECLARE_BLOB(font_serif_bolditalic);
-DECLARE_BLOB(font_sans_regular);
-DECLARE_BLOB(font_sans_bold);
-DECLARE_BLOB(font_sans_italic);
-DECLARE_BLOB(font_sans_bolditalic);
+#define DECLARE_FAMILY(name) \
+    DECLARE_BLOB(name##_regular); DECLARE_BLOB(name##_bold); \
+    DECLARE_BLOB(name##_italic); DECLARE_BLOB(name##_bolditalic)
+DECLARE_FAMILY(font_serif);
+DECLARE_FAMILY(font_sans);
+DECLARE_FAMILY(font_classic);
+DECLARE_FAMILY(font_slab);
+DECLARE_FAMILY(font_rounded);
+DECLARE_FAMILY(font_dyslexic);
 DECLARE_BLOB(font_mono_regular);
 DECLARE_BLOB(font_symbols);
 DECLARE_BLOB(font_emoji);
@@ -30,16 +31,34 @@ typedef struct {
 } Blob;
 
 #define BLOB(name) {name, name##_end}
-static const Blob family_blobs[FAMILY_COUNT][4] = {     /* regular, bold, italic, bold italic */
-    {BLOB(font_serif_regular), BLOB(font_serif_bold), BLOB(font_serif_italic), BLOB(font_serif_bolditalic)},
-    {BLOB(font_sans_regular), BLOB(font_sans_bold), BLOB(font_sans_italic), BLOB(font_sans_bolditalic)},
+#define FACES(name) {BLOB(name##_regular), BLOB(name##_bold), BLOB(name##_italic), BLOB(name##_bolditalic)}
+
+typedef struct {
+    const char *name;       /* as the options panel shows it */
+    Blob faces[4];          /* regular, bold, italic, bold italic */
+    uint8_t scale;          /* percent of the text size it is opened at */
+    uint8_t leading;        /* line height, percent of the size */
+} Family;
+
+/*
+ * OpenDyslexic's letters are big for their size (its capitals are 0.85 of it,
+ * Literata's 0.7) and far apart, so it is opened smaller, and given more room
+ * between lines, which its long ascenders and descenders need.
+ */
+static const Family families[FAMILY_COUNT] = {
+    [FAMILY_SERIF] = {"Serif", FACES(font_serif), 100, 125},
+    [FAMILY_SANS] = {"Sans", FACES(font_sans), 100, 125},
+    [FAMILY_CLASSIC] = {"Classic", FACES(font_classic), 100, 125},
+    [FAMILY_SLAB] = {"Slab", FACES(font_slab), 100, 125},
+    [FAMILY_ROUNDED] = {"Rounded", FACES(font_rounded), 100, 125},
+    [FAMILY_DYSLEXIC] = {"Dyslexic", FACES(font_dyslexic), 88, 135},
 };
 static const Blob mono_blob = BLOB(font_mono_regular);
 
 /* Fonts tried, in order, when a slot's own font lacks a glyph. */
 enum { FB_TEXT = 0, FB_SYMBOLS, FB_EMOJI, FB_COUNT };
 static const Blob fallback_blobs[FB_COUNT] = {
-    BLOB(font_serif_regular),       /* letters the sans / mono faces lack (Greek, Cyrillic) */
+    BLOB(font_serif_regular),       /* letters another family or the mono face lacks (Greek, Cyrillic) */
     BLOB(font_symbols),
     BLOB(font_emoji),
 };
@@ -87,6 +106,7 @@ static uint32_t arena_used;
 static int cache_count;
 static int16_t ascii_adv[FONT_COUNT][128];
 static bool ttf_ready;
+static int reading_leading = 125;   /* the open reading family's, in percent */
 
 /* ---- opening fonts ------------------------------------------------------- */
 
@@ -171,7 +191,7 @@ bool fonts_init(void)
     if (!cache || !arena) return false;
     cache_reset();
     for (int i = 0; i < ARRAY_LEN(ui); i++) {
-        if (!open_slot(ui[i].id, &family_blobs[FAMILY_SANS][ui[i].style], ui[i].px)) return false;
+        if (!open_slot(ui[i].id, &families[FAMILY_SANS].faces[ui[i].style], ui[i].px)) return false;
     }
     return true;
 }
@@ -193,15 +213,20 @@ void fonts_shutdown(void)
 
 bool fonts_set_reading(int family, int body_px)
 {
-    const Blob *face = family_blobs[CLAMP(family, 0, FAMILY_COUNT - 1)];
-    int small_px = MAX(10, body_px - 3);
+    const Family *f = &families[CLAMP(family, 0, FAMILY_COUNT - 1)];
+    const Blob *face = f->faces;
+    int mono_px = body_px - 1;                  /* the monospaced face is the same in every family */
+    int small_px;
     bool ok = true;
 
+    body_px = (body_px * f->scale + 50) / 100;
+    small_px = MAX(10, body_px - 3);
+    reading_leading = f->leading;
     for (int style = 0; style < 4; style++) {
         ok = open_slot((FontId)(FONT_BODY + style), &face[style], body_px) && ok;
         ok = open_slot((FontId)(FONT_SMALL + style), &face[style], small_px) && ok;
     }
-    ok = open_slot(FONT_MONO, &mono_blob, body_px - 1) && ok;
+    ok = open_slot(FONT_MONO, &mono_blob, mono_px) && ok;
     ok = open_slot(FONT_H1, &face[1], body_px + 6) && ok;
     ok = open_slot(FONT_H2, &face[1], body_px + 3) && ok;
     cache_reset();                              /* every cached metric is stale now */
@@ -209,9 +234,20 @@ bool fonts_set_reading(int family, int body_px)
     return ok;
 }
 
+const char *font_family_name(int family)
+{
+    return families[CLAMP(family, 0, FAMILY_COUNT - 1)].name;
+}
+
 int font_ascent(FontId id) { return slots[id].ascent; }
 int font_descent(FontId id) { return slots[id].descent; }
 int font_size(FontId id) { return slots[id].px; }
+
+int font_line_height(FontId id)
+{
+    /* the menus' fonts are set by hand; this is for the reading view */
+    return (slots[id].px * reading_leading + 50) / 100;
+}
 
 FontId font_for(int base, uint8_t style)
 {

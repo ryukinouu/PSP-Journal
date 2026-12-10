@@ -29,7 +29,16 @@ typedef enum {
     FONT_COUNT
 } FontId;
 
-enum { FAMILY_SERIF = 0, FAMILY_SANS = 1, FAMILY_COUNT };
+/* Reading families.  The numbers are what settings.dat holds: new ones go at the end. */
+enum {
+    FAMILY_SERIF = 0,       /* Literata */
+    FAMILY_SANS = 1,        /* Atkinson Hyperlegible Next */
+    FAMILY_CLASSIC = 2,     /* Charis SIL */
+    FAMILY_SLAB = 3,        /* Bitter */
+    FAMILY_ROUNDED = 4,     /* Nunito */
+    FAMILY_DYSLEXIC = 5,    /* OpenDyslexic */
+    FAMILY_COUNT
+};
 
 typedef struct {
     const uint8_t *alpha;   /* w*h coverage bytes; NULL for blank glyphs */
@@ -41,12 +50,19 @@ typedef struct {
 
 bool fonts_init(void);
 void fonts_shutdown(void);
-/* (Re)open the reading fonts in the given family and body size (pixels). */
+/* (Re)open the reading fonts in the given family and body size (pixels).  A
+ * family whose letters run large is opened a little smaller, so that every
+ * text size looks about the same in each family. */
 bool fonts_set_reading(int family, int body_px);
+/* The family's name, as the options panel shows it. */
+const char *font_family_name(int family);
 
 int font_ascent(FontId id);
 int font_descent(FontId id);         /* positive */
 int font_size(FontId id);            /* pixel size it was opened at */
+/* How far apart lines of this font are set: 1.25 x its size, or more for a
+ * reading family that needs room between its lines. */
+int font_line_height(FontId id);
 
 /* Pen advance of a code point (does not rasterise). */
 int font_advance(FontId id, uint32_t cp);

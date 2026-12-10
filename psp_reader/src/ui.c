@@ -17,6 +17,25 @@
  *
  * A toast is raised ink on the first two themes: it stands out from paper, and
  * from the page's own ink by its edge.
+ *
+ * Then, in the order △ goes round them:
+ *
+ *   Sepia      old paper, deeper and warmer than the light theme's, with brown
+ *              ink and a rust accent: the e-reader classic for long sessions.
+ *   Forest     pale sage, the green page reading apps offer for tired eyes,
+ *              with forest-green ink and leaves.
+ *   Dusk       a violet evening sky: lavender text and accent, and a pale gold
+ *              crescent moon.
+ *   Night      for reading in the dark.  True black, text a dim warm parchment
+ *              (8.5:1, well short of white's glare), amber for what matters
+ *              and nothing blue; small dim stars.  Colours from elsewhere (the
+ *              buttons', authors') are toned down with it.
+ *   High contrast  white on black with yellow: text, the selected row and the
+ *              accent 13:1 or more, and edges that are seen rather than sensed.
+ *
+ * In these five, text on each page, on a selected row and in a panel is 7:1 or
+ * more against what it is on (Night's selected row 7.4), and secondary text
+ * 4.5:1 or more.
  */
 static const Theme themes[THEME_COUNT] = {
     [THEME_DARK] = {
@@ -81,6 +100,113 @@ static const Theme themes[THEME_COUNT] = {
         .charm = PIX_HEX(0xEF518C),         /* the hearts: brighter than the accent */
         .motif = MOTIF_HEARTS,
     },
+    [THEME_SEPIA] = {
+        .name = "Sepia",
+        .bg = PIX_HEX(0xF4E6CB),            /* old paper */
+        .text = PIX_HEX(0x3B2A1A),          /* brown ink */
+        .dim = PIX_HEX(0x6E5843),
+        .faint = PIX_HEX(0xDCC9A9),
+        .rule = PIX_HEX(0xDFCDAA),
+        .outline = PIX_HEX(0xCDB794),
+        .bar = PIX_HEX(0xEBDBBC),
+        .panel = PIX_HEX(0xFAF1E0),
+        .select = PIX_HEX(0xF0D6B8),
+        .select_line = PIX_HEX(0xCF9C70),
+        .accent = PIX_HEX(0xA34A1C),        /* rust */
+        .on_accent = PIX_HEX(0xFFFFFF),
+        .quote = PIX_HEX(0xCDB18A),
+        .scrim = PIX_HEX(0x2A1A0C),         /* brown: the page behind the panel stays warm */
+        .toast = PIX_HEX(0x3B2A1A),         /* the ink, raised */
+        .toast_line = PIX_HEX(0x9A7550),
+        .toast_text = PIX_HEX(0xF8EEDC),
+    },
+    [THEME_FOREST] = {
+        .name = "Forest",
+        .bg = PIX_HEX(0xDCE8D2),            /* sage */
+        .text = PIX_HEX(0x1C3022),          /* forest green, all but black */
+        .dim = PIX_HEX(0x466250),
+        .faint = PIX_HEX(0xBACDB0),
+        .rule = PIX_HEX(0xC8D9BE),
+        .outline = PIX_HEX(0xA6BD9B),
+        .bar = PIX_HEX(0xD0E0C4),
+        .panel = PIX_HEX(0xEAF2E3),
+        .select = PIX_HEX(0xC6DDB9),
+        .select_line = PIX_HEX(0x80B286),
+        .accent = PIX_HEX(0x24703C),        /* fern */
+        .on_accent = PIX_HEX(0xFFFFFF),
+        .quote = PIX_HEX(0x98B78C),
+        .scrim = PIX_HEX(0x0E2416),
+        .toast = PIX_HEX(0x1D3826),
+        .toast_line = PIX_HEX(0x6AAE78),
+        .toast_text = PIX_HEX(0xEEF6EA),
+        .charm = PIX_HEX(0x3E8E52),         /* the leaves */
+        .motif = MOTIF_LEAVES,
+    },
+    [THEME_DUSK] = {
+        .name = "Dusk",
+        .bg = PIX_HEX(0x221D30),            /* violet, after sunset */
+        .text = PIX_HEX(0xE9E1F3),
+        .dim = PIX_HEX(0xA99CC0),
+        .faint = PIX_HEX(0x3D3552),
+        .rule = PIX_HEX(0x312A43),
+        .outline = PIX_HEX(0x4C4366),
+        .bar = PIX_HEX(0x1A1626),
+        .panel = PIX_HEX(0x2C2640),
+        .select = PIX_HEX(0x352C4D),
+        .select_line = PIX_HEX(0x7C68A8),
+        .accent = PIX_HEX(0xC4A5F2),        /* lavender */
+        .on_accent = PIX_HEX(0x1A1626),
+        .quote = PIX_HEX(0x574C75),
+        .scrim = PIX_HEX(0x0A0612),
+        .toast = PIX_HEX(0x342C4A),
+        .toast_line = PIX_HEX(0x8E78C0),
+        .toast_text = PIX_HEX(0xF3EEFA),
+        .charm = PIX_HEX(0xE6CC8A),         /* a pale gold moon */
+        .motif = MOTIF_MOON,
+    },
+    [THEME_NIGHT] = {
+        .name = "Night",
+        .bg = PIX_HEX(0x000000),            /* true black, bars and all */
+        .text = PIX_HEX(0xB3A086),          /* dim, warm parchment */
+        .dim = PIX_HEX(0x92826C),
+        .faint = PIX_HEX(0x2A241C),
+        .rule = PIX_HEX(0x1C1812),
+        .outline = PIX_HEX(0x3A3227),
+        .bar = PIX_HEX(0x000000),
+        .panel = PIX_HEX(0x12100A),
+        .select = PIX_HEX(0x1E160A),
+        .select_line = PIX_HEX(0x5E4520),
+        .accent = PIX_HEX(0xBC8436),        /* amber */
+        .on_accent = PIX_HEX(0x000000),
+        .quote = PIX_HEX(0x3A3127),
+        .scrim = PIX_HEX(0x000000),
+        .toast = PIX_HEX(0x14110C),
+        .toast_line = PIX_HEX(0x4A3E2E),
+        .toast_text = PIX_HEX(0xC2B095),
+        .charm = PIX_HEX(0x8A7346),         /* stars, faint gold */
+        .motif = MOTIF_STARS,
+        .mute = 100,
+    },
+    [THEME_CONTRAST] = {
+        .name = "High contrast",
+        .bg = PIX_HEX(0x000000),
+        .text = PIX_HEX(0xFFFFFF),
+        .dim = PIX_HEX(0xCCCCCC),           /* a grey 16-bit colour holds exactly */
+        .faint = PIX_HEX(0x4A494A),
+        .rule = PIX_HEX(0x737173),
+        .outline = PIX_HEX(0xC6C3C6),
+        .bar = PIX_HEX(0x000000),
+        .panel = PIX_HEX(0x000000),
+        .select = PIX_HEX(0x302C00),
+        .select_line = PIX_HEX(0xFFD60A),   /* the selected row is outlined in yellow */
+        .accent = PIX_HEX(0xFFD60A),
+        .on_accent = PIX_HEX(0x000000),
+        .quote = PIX_HEX(0xC6C3C6),
+        .scrim = PIX_HEX(0x000000),
+        .toast = PIX_HEX(0x000000),
+        .toast_line = PIX_HEX(0xFFD60A),
+        .toast_text = PIX_HEX(0xFFFFFF),
+    },
 };
 
 Theme theme;
@@ -88,6 +214,11 @@ Theme theme;
 void ui_set_theme(int id)
 {
     theme = themes[CLAMP(id, 0, THEME_COUNT - 1)];
+}
+
+pixel_t ui_muted(pixel_t color)
+{
+    return theme.mute ? gfx_mix(color, theme.bg, theme.mute) : color;
 }
 
 /* ---- text ---------------------------------------------------------------- */
@@ -175,7 +306,8 @@ void ui_app_tile(Canvas *c, int x, int y, int size)
         {9, 4, 4, 1}, {12, 4, 1, 7}, {9, 10, 4, 1},         /* the right page */
         {7, 5, 2, 7},                                       /* the fold between them */
     };
-    const pixel_t light = PIX_HEX(0xF4938E), deep = PIX_HEX(0xB2544E), ink = PIX_HEX(0x07080C);
+    const pixel_t light = ui_muted(PIX_HEX(0xF4938E)), deep = ui_muted(PIX_HEX(0xB2544E));
+    const pixel_t ink = PIX_HEX(0x07080C);
     Canvas saved = *c;
     int k = MAX(size / 16, 1);
 
@@ -198,11 +330,12 @@ void ui_app_tile(Canvas *c, int x, int y, int size)
 
 /* ---- the theme's ornament ------------------------------------------------ */
 
-#define CHARM_W   9
-#define CHARM_H   8
+#define CHARM_W   9     /* every ornament is this wide (a small one 7) ... */
+#define CHARM_H   8     /* ... and about this high */
 #define CHARM_GAP 7     /* between a word and the ornament after it */
 
-/* Hearts, as coverage (0..255) of each pixel. */
+/* The ornaments, as coverage (0..255) of each pixel.  The hearts are drawn by
+ * hand; the others were drawn from their shapes at 16 x 16 samples a pixel. */
 static const uint8_t heart[CHARM_W * CHARM_H] = {
       0, 150, 222, 150,   0, 150, 222, 150,   0,
     150, 255, 255, 255, 130, 255, 255, 255, 150,
@@ -221,14 +354,87 @@ static const uint8_t small_heart[7 * 6] = {
       0, 130, 255, 255, 255, 130,   0,
       0,   0,  70, 200,  70,   0,   0,
 };
+/* a leaf on its stem, with a vein down the middle */
+static const uint8_t leaf[9 * 8] = {
+      0,   0,   0,   0,   0,  12,  44,  25,   0,
+      0,   0,   0,  26, 166, 250, 232, 199,  61,
+      0,   0,  30, 227, 255, 199,  79, 223,  31,
+      0,   0, 176, 255, 148, 104, 247, 201,   0,
+      0,  22, 243, 101, 154, 255, 245,  53,   0,
+      0,  91, 177, 202, 255, 218,  58,   0,   0,
+     81, 213,  90,  94,  59,   2,   0,   0,   0,
+     16,  14,   0,   0,   0,   0,   0,   0,   0,
+};
+static const uint8_t small_leaf[7 * 6] = {
+      0,   0,   0,   7,  66,  74,  15,
+      0,   0,  64, 229, 255, 255,  89,
+      0,  25, 240, 255, 255, 253,  33,
+      0, 114, 255, 255, 255, 140,   0,
+     42, 215, 233, 207, 108,   1,   0,
+    146,  66,   0,   0,   0,   0,   0,
+};
+/* a crescent moon */
+static const uint8_t moon[9 * 9] = {
+      0,   0,  75, 171,  78,   0,   0,   0,   0,
+      0, 142, 255, 180,   0,   0,   0,   0,   0,
+     75, 255, 255,  93,   0,   0,   0,   0,   0,
+    171, 255, 255,  87,   0,   0,   0,   0,   0,
+    203, 255, 255, 154,   0,   0,   0,   0,   0,
+    171, 255, 255, 251,  79,   0,   0,   0,   0,
+     75, 255, 255, 255, 253, 169, 107, 125,  40,
+      0, 142, 255, 255, 255, 255, 255, 142,   0,
+      0,   0,  75, 171, 203, 171,  75,   0,   0,
+};
+static const uint8_t small_moon[7 * 7] = {
+      0,  63, 187,  65,   0,   0,   0,
+     63, 249, 184,   0,   0,   0,   0,
+    188, 255, 145,   0,   0,   0,   0,
+    223, 255, 202,   1,   0,   0,   0,
+    188, 255, 255, 142,   9,   0,   8,
+     63, 249, 255, 255, 243, 219,  61,
+      0,  63, 188, 223, 188,  63,   0,
+};
+/* a four-pointed star, the kind that twinkles */
+static const uint8_t star[9 * 9] = {
+      0,   0,   0,   0,  46,   0,   0,   0,   0,
+      0,   0,   0,   9, 209,   9,   0,   0,   0,
+      0,   0,   0, 148, 255, 148,   0,   0,   0,
+      0,   9, 148, 255, 255, 255, 148,   9,   0,
+     46, 209, 255, 255, 255, 255, 255, 209,  46,
+      0,   9, 148, 255, 255, 255, 148,   9,   0,
+      0,   0,   0, 148, 255, 148,   0,   0,   0,
+      0,   0,   0,   9, 209,   9,   0,   0,   0,
+      0,   0,   0,   0,  46,   0,   0,   0,   0,
+};
+static const uint8_t small_star[7 * 7] = {
+      0,   0,   0,  74,   0,   0,   0,
+      0,   0,  46, 243,  46,   0,   0,
+      0,  46, 227, 255, 227,  46,   0,
+     74, 243, 255, 255, 255, 243,  74,
+      0,  46, 227, 255, 227,  46,   0,
+      0,   0,  46, 243,  46,   0,   0,
+      0,   0,   0,  74,   0,   0,   0,
+};
+
+typedef struct {
+    const uint8_t *alpha;
+    uint8_t w, h;
+} Ornament;
+
+static const Ornament ornaments[MOTIF_COUNT][2] = {     /* full size, small */
+    [MOTIF_HEARTS] = {{heart, 9, 8}, {small_heart, 7, 6}},
+    [MOTIF_LEAVES] = {{leaf, 9, 8}, {small_leaf, 7, 6}},
+    [MOTIF_MOON] = {{moon, 9, 9}, {small_moon, 7, 7}},
+    [MOTIF_STARS] = {{star, 9, 9}, {small_star, 7, 7}},
+};
 
 void ui_charm_at(Canvas *c, int cx, int cy, bool small, pixel_t color)
 {
-    if (theme.motif != MOTIF_HEARTS) return;
-    if (small)
-        gfx_blit_alpha(c, cx - 3, cy - 3, small_heart, 7, 6, color);
-    else
-        gfx_blit_alpha(c, cx - CHARM_W / 2, cy - CHARM_H / 2, heart, CHARM_W, CHARM_H, color);
+    const Ornament *o;
+
+    if (theme.motif == MOTIF_NONE || theme.motif >= MOTIF_COUNT) return;
+    o = &ornaments[theme.motif][small ? 1 : 0];
+    gfx_blit_alpha(c, cx - o->w / 2, cy - o->h / 2, o->alpha, o->w, o->h, color);
 }
 
 int ui_charm_width(void)
@@ -325,8 +531,9 @@ static pixel_t button_color(const char *button)
     else if (strcmp(button, GLYPH_TRIANGLE) == 0) color = PIX_HEX(0x4DB58A);
     else if (strcmp(button, GLYPH_SQUARE) == 0) color = PIX_HEX(0xD070B8);
     else return theme.text;
-    /* on the light theme, darken them enough to read on paper */
-    return gfx_luma(theme.bg) > 128 ? gfx_mix(color, PIX_HEX(0x000000), 96) : color;
+    /* on the light themes, darken them enough to read on paper */
+    if (gfx_luma(theme.bg) > 128) color = gfx_mix(color, PIX_HEX(0x000000), 96);
+    return ui_muted(color);
 }
 
 void ui_footer(Canvas *c, const Hint *hints, int count)

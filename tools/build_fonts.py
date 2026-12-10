@@ -4,7 +4,7 @@
 The PSP has a 480x272 screen and (on a PSP-1000) very little RAM, so instead of
 shipping full upstream font files we:
 
-  1. download the upstream open-licensed variable fonts,
+  1. download the upstream open-licensed fonts (mostly variable fonts),
   2. pin them to static instances (Regular / Bold / Italic / BoldItalic),
   3. subset them to the Unicode ranges a story can realistically contain,
   4. rename them (OFL "Reserved Font Name" etiquette for modified fonts),
@@ -12,12 +12,14 @@ shipping full upstream font files we:
      characters the PSP can draw and can transliterate everything else.
 
 Outputs
-  psp_reader/assets/fonts/*.ttf      embedded into EBOOT.PBP at link time
+  psp_reader/assets/fonts/*.ttf|otf  embedded into EBOOT.PBP at link time
   psp_reader/assets/fonts/licenses/  upstream licence texts
   pspjournal/font_coverage.py            generated coverage table
 
 The outputs are committed, so this script only needs to be re-run when the
-font selection changes.  Requires: fonttools  (pip install fonttools)
+font selection changes.  A font that comes out as it already is on disk is not
+written again (only its timestamp would change).
+Requires: fonttools  (pip install fonttools)
 
 Usage:  python tools/build_fonts.py [--cache DIR]
 """
@@ -30,6 +32,7 @@ import sys
 import urllib.request
 import zipfile
 from pathlib import Path
+from typing import NamedTuple
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
@@ -40,6 +43,8 @@ OUT_DIR = ROOT / "psp_reader" / "assets" / "fonts"
 COVERAGE_PY = ROOT / "pspjournal" / "font_coverage.py"
 
 GF = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
+# OpenDyslexic is not on Google Fonts: its own repository, at a fixed commit
+OD = "https://raw.githubusercontent.com/antijingoist/opendyslexic/77bda89f3f2069c78d81d33de43b461c2de6c48e/"
 SOURCES = {
     "Literata.ttf": GF + "literata/Literata%5Bopsz%2Cwght%5D.ttf",
     "Literata-Italic.ttf": GF + "literata/Literata-Italic%5Bopsz%2Cwght%5D.ttf",
@@ -49,6 +54,22 @@ SOURCES = {
     "AtkinsonNext-OFL.txt": GF + "atkinsonhyperlegiblenext/OFL.txt",
     "AtkinsonMono.ttf": GF + "atkinsonhyperlegiblemono/AtkinsonHyperlegibleMono%5Bwght%5D.ttf",
     "AtkinsonMono-OFL.txt": GF + "atkinsonhyperlegiblemono/OFL.txt",
+    "CharisSIL-Regular.ttf": GF + "charissil/CharisSIL-Regular.ttf",
+    "CharisSIL-Bold.ttf": GF + "charissil/CharisSIL-Bold.ttf",
+    "CharisSIL-Italic.ttf": GF + "charissil/CharisSIL-Italic.ttf",
+    "CharisSIL-BoldItalic.ttf": GF + "charissil/CharisSIL-BoldItalic.ttf",
+    "CharisSIL-OFL.txt": GF + "charissil/OFL.txt",
+    "Bitter.ttf": GF + "bitter/Bitter%5Bwght%5D.ttf",
+    "Bitter-Italic.ttf": GF + "bitter/Bitter-Italic%5Bwght%5D.ttf",
+    "Bitter-OFL.txt": GF + "bitter/OFL.txt",
+    "Nunito.ttf": GF + "nunito/Nunito%5Bwght%5D.ttf",
+    "Nunito-Italic.ttf": GF + "nunito/Nunito-Italic%5Bwght%5D.ttf",
+    "Nunito-OFL.txt": GF + "nunito/OFL.txt",
+    "OpenDyslexic-Regular.otf": OD + "compiled/OpenDyslexic-Regular.otf",
+    "OpenDyslexic-Bold.otf": OD + "compiled/OpenDyslexic-Bold.otf",
+    "OpenDyslexic-Italic.otf": OD + "compiled/OpenDyslexic-Italic.otf",
+    "OpenDyslexic-BoldItalic.otf": OD + "compiled/OpenDyslexic-BoldItalic.otf",
+    "OpenDyslexic-OFL.txt": OD + "OFL.txt",
     "NotoEmoji.ttf": GF + "notoemoji/NotoEmoji%5Bwght%5D.ttf",
     "NotoEmoji-OFL.txt": GF + "notoemoji/OFL.txt",
     "dejavu.zip": "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/"
@@ -88,6 +109,69 @@ SYMBOLS = (
 )
 EMOJI = _r(0x1F000, 0x1FAFF) | _r(0x2600, 0x27BF) | _r(0x2B00, 0x2BFF) | _r(0x2300, 0x23FF)
 
+# --- reading families -----------------------------------------------------
+
+class Family(NamedTuple):
+    name: str               # what the modified fonts are called
+    prefix: str             # their files: <prefix>-Regular.ttf, ...
+    # regular, bold, italic, bold italic: (upstream file, axis values or None, style)
+    styles: list[tuple[str, dict[str, float] | None, str]]
+    licence: str            # the upstream licence text, as fetched
+    space: float | None = None      # a wider word space than the font's own, in ems
+
+
+# In the order of the reader's FAMILY_* numbers (psp_reader/src/fonts.h).  The
+# serif comes first: what it has in every style is what counts as text.
+FAMILIES = [
+    # Literata has an optical-size axis: a low value gives the sturdier, more
+    # open letterforms that survive a 128 ppi LCD.
+    Family("Reader Serif", "ReaderSerif", [
+        ("Literata.ttf", {"opsz": 9, "wght": 420}, "Regular"),
+        ("Literata.ttf", {"opsz": 9, "wght": 700}, "Bold"),
+        ("Literata-Italic.ttf", {"opsz": 9, "wght": 420}, "Italic"),
+        ("Literata-Italic.ttf", {"opsz": 9, "wght": 700}, "Bold Italic"),
+    ], "Literata-OFL.txt"),
+    Family("Reader Sans", "ReaderSans", [
+        ("AtkinsonNext.ttf", {"wght": 400}, "Regular"),
+        ("AtkinsonNext.ttf", {"wght": 700}, "Bold"),
+        ("AtkinsonNext-Italic.ttf", {"wght": 400}, "Italic"),
+        ("AtkinsonNext-Italic.ttf", {"wght": 700}, "Bold Italic"),
+    ], "AtkinsonNext-OFL.txt"),
+    # Charis SIL: Charter's design, drawn for low-resolution printers.  These are
+    # the only reading fonts with full hinting, which keeps their stems and
+    # x-height on whole pixels at small sizes.
+    Family("Reader Classic", "ReaderClassic", [
+        ("CharisSIL-Regular.ttf", None, "Regular"),
+        ("CharisSIL-Bold.ttf", None, "Bold"),
+        ("CharisSIL-Italic.ttf", None, "Italic"),
+        ("CharisSIL-BoldItalic.ttf", None, "Bold Italic"),
+    ], "CharisSIL-OFL.txt"),
+    # Bitter: a slab serif made for reading on screens.  Its word space is a
+    # fifth of an em, 3 pixels at the medium text size, which runs words
+    # together; a quarter of an em gives them about the room Literata has.
+    Family("Reader Slab", "ReaderSlab", [
+        ("Bitter.ttf", {"wght": 400}, "Regular"),
+        ("Bitter.ttf", {"wght": 700}, "Bold"),
+        ("Bitter-Italic.ttf", {"wght": 400}, "Italic"),
+        ("Bitter-Italic.ttf", {"wght": 700}, "Bold Italic"),
+    ], "Bitter-OFL.txt", space=0.25),
+    # Nunito: rounded.  A little above its regular weight, which is thin at 14 px.
+    Family("Reader Rounded", "ReaderRounded", [
+        ("Nunito.ttf", {"wght": 450}, "Regular"),
+        ("Nunito.ttf", {"wght": 700}, "Bold"),
+        ("Nunito-Italic.ttf", {"wght": 450}, "Italic"),
+        ("Nunito-Italic.ttf", {"wght": 700}, "Bold Italic"),
+    ], "Nunito-OFL.txt"),
+    # OpenDyslexic: weighted bottoms and wide spacing, for readers with dyslexia.
+    # Its outlines are CFF, so its files are .otf.
+    Family("Reader Dyslexic", "ReaderDyslexic", [
+        ("OpenDyslexic-Regular.otf", None, "Regular"),
+        ("OpenDyslexic-Bold.otf", None, "Bold"),
+        ("OpenDyslexic-Italic.otf", None, "Italic"),
+        ("OpenDyslexic-BoldItalic.otf", None, "Bold Italic"),
+    ], "OpenDyslexic-OFL.txt"),
+]
+
 # --- helpers --------------------------------------------------------------
 
 def fetch(cache: Path) -> None:
@@ -121,10 +205,18 @@ def rename(font: TTFont, family: str, style: str) -> None:
     for name_id, value in values.items():
         name.setName(value, name_id, 3, 1, 0x409)
         name.setName(value, name_id, 1, 0, 0)
+    if "CFF " in font:
+        # CFF outlines carry their names a second time
+        cff = font["CFF "].cff
+        cff.fontNames = [ps]
+        top = cff.topDictIndex[0]
+        top.FullName = full
+        top.FamilyName = family
 
 
 def make(src: Path, axes: dict[str, float] | None, keep: set[int],
-         family: str, style: str, out_name: str, fake_italic: bool = False) -> set[int]:
+         family: str, style: str, out_name: str, fake_italic: bool = False,
+         space: float | None = None) -> set[int]:
     font = TTFont(io.BytesIO(src.read_bytes()))
     if axes and "fvar" in font:
         font = instancer.instantiateVariableFont(font, axes, inplace=False)
@@ -142,12 +234,46 @@ def make(src: Path, axes: dict[str, float] | None, keep: set[int],
     sub.populate(unicodes=unicodes)
     sub.subset(font)
 
+    if space is not None:
+        cmap = font.getBestCmap()
+        for glyph in {cmap[cp] for cp in (0x20, 0xA0) if cp in cmap}:
+            font["hmtx"][glyph] = (round(space * font["head"].unitsPerEm), font["hmtx"][glyph][1])
+
     rename(font, family, style)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / out_name
-    font.save(out)
-    print(f"  {out_name:<30} {len(unicodes):>5} chars  {out.stat().st_size / 1024:7.1f} KB")
+    buf = io.BytesIO()
+    font.save(buf)
+    data = buf.getvalue()
+    if not (out.exists() and _sans_timestamp(out.read_bytes()) == _sans_timestamp(data)):
+        out.write_bytes(data)
+    BUILT.add(out_name)
+    print(f"  {out_name:<30} {len(unicodes):>5} chars  {len(data) / 1024:7.1f} KB")
     return set(unicodes)
+
+
+BUILT: set[str] = set()     # the files this run has made
+
+
+def make_family(cache: Path, family: Family, keep: set[int]) -> list[set[int]]:
+    """Build the four styles of a reading family; returns what each one covers."""
+    covered = []
+    for source, axes, style in family.styles:
+        out_name = f"{family.prefix}-{style.replace(' ', '')}{Path(source).suffix}"
+        covered.append(make(cache / source, axes, keep, family.name, style, out_name,
+                            space=family.space))
+    return covered
+
+
+def _sans_timestamp(data: bytes) -> dict[str, bytes]:
+    """A font's tables, but for the time it was saved at (and the checksum that covers it)."""
+    font = TTFont(io.BytesIO(data))
+    tables = {tag: font.getTableData(tag) for tag in font.keys() if tag != "GlyphOrder"}
+    head = bytearray(tables["head"])
+    head[8:12] = bytes(4)       # checkSumAdjustment
+    head[28:36] = bytes(8)      # modified
+    tables["head"] = bytes(head)
+    return tables
 
 
 def to_ranges(cps: set[int]) -> list[tuple[int, int]]:
@@ -201,41 +327,18 @@ def main() -> int:
                 (cache / Path(member).name.replace("LICENSE", "DejaVu-LICENSE.txt")
                  ).write_bytes(z.read(member))
 
-    for stale in OUT_DIR.glob("*.ttf"):
-        stale.unlink()
-
     print("Building reading fonts")
-    # Literata has an optical-size axis: a low value gives the sturdier, more
-    # open letterforms that survive a 128 ppi LCD.
-    serif_axes = {"opsz": 9}
-    serif = [
-        make(cache / "Literata.ttf", {**serif_axes, "wght": 420}, TEXT,
-             "Reader Serif", "Regular", "ReaderSerif-Regular.ttf"),
-        make(cache / "Literata.ttf", {**serif_axes, "wght": 700}, TEXT,
-             "Reader Serif", "Bold", "ReaderSerif-Bold.ttf"),
-        make(cache / "Literata-Italic.ttf", {**serif_axes, "wght": 420}, TEXT,
-             "Reader Serif", "Italic", "ReaderSerif-Italic.ttf"),
-        make(cache / "Literata-Italic.ttf", {**serif_axes, "wght": 700}, TEXT,
-             "Reader Serif", "Bold Italic", "ReaderSerif-BoldItalic.ttf"),
-    ]
-    sans = [
-        make(cache / "AtkinsonNext.ttf", {"wght": 400}, TEXT,
-             "Reader Sans", "Regular", "ReaderSans-Regular.ttf"),
-        make(cache / "AtkinsonNext.ttf", {"wght": 700}, TEXT,
-             "Reader Sans", "Bold", "ReaderSans-Bold.ttf"),
-        make(cache / "AtkinsonNext-Italic.ttf", {"wght": 400}, TEXT,
-             "Reader Sans", "Italic", "ReaderSans-Italic.ttf"),
-        make(cache / "AtkinsonNext-Italic.ttf", {"wght": 700}, TEXT,
-             "Reader Sans", "Bold Italic", "ReaderSans-BoldItalic.ttf"),
-    ]
+    serif, *others = FAMILIES
+    # A character counts as "text" only if the serif family has it in every
+    # style.  The other families are cut to that: whatever of it one lacks, the
+    # reader takes from the serif face (or the symbols font, as for the serif).
+    text = set.intersection(*make_family(cache, serif, TEXT))
+    print(f"  serif text coverage: {len(text)} chars")
+    for family in others:
+        common = set.intersection(*make_family(cache, family, text))
+        print(f"  {family.name.lower()} covers {len(common)} of them in every style")
     make(cache / "AtkinsonMono.ttf", {"wght": 400}, TEXT,
          "Reader Mono", "Regular", "ReaderMono-Regular.ttf")
-
-    # A character counts as "text" only if the serif family has it in every
-    # style; the sans family falls back to the serif face for anything it lacks.
-    text = set.intersection(*serif)
-    sans_common = set.intersection(*sans)
-    print(f"  serif text coverage: {len(text)} chars; sans covers {len(sans_common & text)} of them")
 
     print("Building fallback fonts")
     # DejaVu Sans supplies glyphs the reading fonts lack: first any *letters*
@@ -245,14 +348,20 @@ def main() -> int:
     emoji = make(cache / "NotoEmoji.ttf", {"wght": 400}, EMOJI - text - symbols,
                  "Reader Emoji", "Regular", "ReaderEmoji-Regular.ttf")
 
+    # fonts of an earlier selection that this one no longer has
+    for stale in [*OUT_DIR.glob("*.ttf"), *OUT_DIR.glob("*.otf")]:
+        if stale.name not in BUILT:
+            print(f"  removing {stale.name}")
+            stale.unlink()
+
     lic = OUT_DIR / "licenses"
     lic.mkdir(exist_ok=True)
-    for name in ("Literata-OFL.txt", "AtkinsonNext-OFL.txt", "AtkinsonMono-OFL.txt",
+    for name in (*(family.licence for family in FAMILIES), "AtkinsonMono-OFL.txt",
                  "NotoEmoji-OFL.txt", "DejaVu-LICENSE.txt"):
         (lic / name).write_bytes((cache / name).read_bytes())
 
     write_coverage(text, symbols, emoji)
-    total = sum(p.stat().st_size for p in OUT_DIR.glob("*.ttf"))
+    total = sum((OUT_DIR / name).stat().st_size for name in BUILT)
     print(f"Done: {total / 1024:.0f} KB of fonts, coverage table -> {COVERAGE_PY.relative_to(ROOT)}")
     return 0
 

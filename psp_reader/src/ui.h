@@ -12,11 +12,16 @@
 #define UI_HEADER_H 26
 #define UI_FOOTER_H 18
 
-/* The numbers are what settings.dat holds: new themes go at the end. */
-enum { THEME_DARK = 0, THEME_LIGHT, THEME_PINK, THEME_COUNT };
+/* The numbers are what settings.dat holds: new themes go at the end.  △ steps
+ * through them in this order, so the light ones come before the dark ones. */
+enum {
+    THEME_DARK = 0, THEME_LIGHT, THEME_PINK,
+    THEME_SEPIA, THEME_FOREST, THEME_DUSK, THEME_NIGHT, THEME_CONTRAST,
+    THEME_COUNT
+};
 
 /* What a theme decorates itself with. */
-enum { MOTIF_NONE = 0, MOTIF_HEARTS };
+enum { MOTIF_NONE = 0, MOTIF_HEARTS, MOTIF_LEAVES, MOTIF_MOON, MOTIF_STARS, MOTIF_COUNT };
 
 typedef struct {
     const char *name;       /* as the options panel shows it */
@@ -39,10 +44,16 @@ typedef struct {
     pixel_t toast_text;
     pixel_t charm;          /* the motif's colour */
     uint8_t motif;          /* MOTIF_* */
+    /* How far colours that are not the theme's own (the buttons' colours, the
+     * app's tile, authors' colours) are toned down towards the page, out of
+     * 256: a theme for reading in the dark keeps them from glaring. */
+    uint8_t mute;
 } Theme;
 
 extern Theme theme;
 void ui_set_theme(int id);
+/* A colour that is not the theme's own, toned down as the theme asks. */
+pixel_t ui_muted(pixel_t color);
 
 /* Symbols drawn for the PSP's buttons (all present in the embedded fonts). */
 #define GLYPH_CROSS     "\xE2\x9C\x95"
@@ -83,10 +94,11 @@ void ui_app_tile(Canvas *c, int x, int y, int size);
 void ui_rule(Canvas *c, int x, int y, int w, int h);
 
 /*
- * The theme's ornament (the pink theme has hearts; the others have none, and
- * then these draw nothing).  ui_charm puts one after a word that ended at `x`
- * on `baseline` and returns the x after it, or `x`; ui_charm_width is how much
- * room that takes.  ui_charm_at centres one on a point, 9 x 8 or 7 x 6 pixels.
+ * The theme's ornament: hearts, leaves, a crescent moon or stars (a theme
+ * without one draws nothing here).  ui_charm puts one after a word that ended
+ * at `x` on `baseline` and returns the x after it, or `x`; ui_charm_width is
+ * how much room that takes.  ui_charm_at centres one on a point, 9 pixels wide
+ * (8 or 9 high), or 7 for a small one.
  */
 int ui_charm(Canvas *c, int x, int baseline);
 int ui_charm_width(void);

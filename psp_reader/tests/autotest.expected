@@ -1,39 +1,62 @@
 01_library: library, row 1 of 1, dark
 02_chapters: chapter list, row 1 of 5, no bookmark, dark
-03_about: about page, start, 16 px, dark
-04_reading_dark: chapter 1, start, 16 px, dark
-05_next_page: chapter 1, middle, 16 px, dark
-05a_back_to_page_one: chapter 1, start, 16 px, dark
-06_scrolled_three_lines: chapter 1, middle, 16 px, dark
-07_reading_light: chapter 1, middle, 16 px, light
-08_large_text: chapter 1, middle, 18 px, light, toast "Large"
-09_options: chapter 1, middle, 18 px, light, options open
-10_saved: chapter 1, middle, 16 px, light, toast "Progress saved"
-11_next_chapter_prompt: chapter 1, middle, 16 px, light, toast "Press again for the next chapter"
-12_messages_light: chapter 2, start, 16 px, light
-12a_messages_pink: chapter 2, start, 16 px, pink
-13_messages_dark: chapter 2, start, 16 px, dark
-14_messages_page_two: chapter 2, middle, 16 px, dark
-15_formatting: chapter 3, middle, 16 px, dark
-16_end_of_chapter: chapter 3, end, 16 px, dark
+03_about: about page, start, 16 px, serif, dark
+04_reading_dark: chapter 1, start, 16 px, serif, dark
+05_next_page: chapter 1, middle, 16 px, serif, dark
+05a_back_to_page_one: chapter 1, start, 16 px, serif, dark
+06_scrolled_three_lines: chapter 1, middle, 16 px, serif, dark
+07_reading_light: chapter 1, middle, 16 px, serif, light
+08_large_text: chapter 1, middle, 18 px, serif, light, toast "Large"
+09_options: chapter 1, middle, 18 px, serif, light, options open
+10_saved: chapter 1, middle, 16 px, serif, light, toast "Progress saved"
+11_next_chapter_prompt: chapter 1, middle, 16 px, serif, light, toast "Press again for the next chapter"
+12_messages_light: chapter 2, start, 16 px, serif, light
+12a_messages_pink: chapter 2, start, 16 px, serif, pink, toast "Pink"
+12b_messages_sepia: chapter 2, start, 16 px, serif, sepia
+12c_messages_forest: chapter 2, start, 16 px, serif, forest
+12d_messages_dusk: chapter 2, start, 16 px, serif, dusk
+12e_messages_night: chapter 2, start, 16 px, serif, night
+12f_messages_contrast: chapter 2, start, 16 px, serif, high contrast
+13_messages_dark: chapter 2, start, 16 px, serif, dark
+14_messages_page_two: chapter 2, middle, 16 px, serif, dark
+15_formatting: chapter 3, middle, 16 px, serif, dark
+16_end_of_chapter: chapter 3, end, 16 px, serif, dark
 17_chapters_with_bookmark: chapter list, row 5 of 5, bookmark in chapter 3, dark
 18_library_with_progress: library, row 1 of 1, dark
 19_browse: browse, row 1 of 2, 0 requested, dark
 20_catalog: catalog, row 1 of 5 (on PSP), 0 requested, dark
 21_requested_in_list: catalog, row 2 of 5 (requested), 1 requested, dark, toast "Added to your requests"
-22_work_page: work 2 of 5 (requested), start, 16 px, dark
-23_work_page_two: work 2 of 5 (requested), middle, 16 px, dark
-24_next_work: work 3 of 5 (not requested), start, 16 px, dark
-25_requested_on_page: work 3 of 5 (requested), start, 16 px, dark, toast "Added to your requests"
-26_work_on_psp: work 1 of 5 (on PSP), start, 16 px, dark
-27_first_work: work 1 of 5 (on PSP), start, 16 px, dark, toast "This is the first work in the catalog"
+22_work_page: work 2 of 5 (requested), start, 16 px, serif, dark
+23_work_page_two: work 2 of 5 (requested), middle, 16 px, serif, dark
+24_next_work: work 3 of 5 (not requested), start, 16 px, serif, dark
+25_requested_on_page: work 3 of 5 (requested), start, 16 px, serif, dark, toast "Added to your requests"
+26_work_on_psp: work 1 of 5 (on PSP), start, 16 px, serif, dark
+27_first_work: work 1 of 5 (on PSP), start, 16 px, serif, dark, toast "This is the first work in the catalog"
 28_catalog_with_requests: catalog, row 1 of 5 (on PSP), 2 requested, dark
 29_request_removed: catalog, row 3 of 5 (not requested), 1 requested, dark, toast "Removed from your requests"
 30_browse_with_request: browse, row 2 of 2, 1 requested, dark
 31_library_again: library, row 1 of 1, dark
 32_library_pink: library, row 1 of 1, pink
 33_chapters_pink: chapter list, row 1 of 5, bookmark in chapter 3, pink
-34_reading_pink: chapter 1, start, 16 px, pink
+34_reading_pink: chapter 1, start, 16 px, serif, pink
+34a_reading_sepia: chapter 1, start, 16 px, serif, sepia
+34b_reading_forest: chapter 1, start, 16 px, serif, forest
+34c_reading_dusk: chapter 1, start, 16 px, serif, dusk
+34d_reading_night: chapter 1, start, 16 px, serif, night
+34e_reading_contrast: chapter 1, start, 16 px, serif, high contrast
+34f_options_contrast: chapter 1, start, 16 px, serif, high contrast, options open
+34g_reading_sans: chapter 1, start, 16 px, sans, dark
+34h_reading_classic: chapter 1, start, 16 px, classic, dark
+34i_reading_slab: chapter 1, start, 16 px, slab, dark
+34j_reading_rounded: chapter 1, start, 16 px, rounded, dark
+34k_options_dyslexic: chapter 1, start, 16 px, dyslexic, dark, options open
+34l_reading_dyslexic: chapter 1, start, 16 px, dyslexic, dark
+34m_reading_serif: chapter 1, start, 16 px, serif, dark
+34n_library_sepia: library, row 1 of 1, sepia, toast "Sepia"
+34o_library_forest: library, row 1 of 1, forest, toast "Forest"
+34p_library_dusk: library, row 1 of 1, dusk, toast "Dusk"
+34q_library_night: library, row 1 of 1, night, toast "Night"
+34r_library_contrast: library, row 1 of 1, high contrast, toast "High contrast"
 35_remove_story: library, row 1 of 1, dark, asking to remove the story
 36_story_kept: library, row 1 of 1, dark
 37_remove_catalog: browse, row 2 of 2, 1 requested, dark, asking to remove the catalog

@@ -4,6 +4,7 @@
 * text=auto eol=lf
 
 *.ttf binary
+*.otf binary
 *.png binary
 *.PNG binary
 *.bmp binary

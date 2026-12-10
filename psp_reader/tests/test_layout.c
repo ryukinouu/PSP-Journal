@@ -1006,11 +1006,26 @@ static void test_requests(void)
     requests_free(&rq);
 }
 
-/* settings.dat with its theme byte set to `theme`, checksum and all. */
-static void write_settings_with_theme(const char *path, int theme)
+/* Write a settings.dat of 104 bytes, putting its checksum in. */
+static void write_settings_raw(const char *path, uint8_t *raw)
+{
+    uint32_t sum = 2166136261u;
+    FILE *fp;
+
+    for (int i = 0; i < 100; i++) sum = (sum ^ raw[i]) * 16777619u;     /* FNV-1a */
+    for (int i = 0; i < 4; i++) raw[100 + i] = (uint8_t)(sum >> (8 * i));
+    fp = fopen(path, "wb");
+    if (!fp || fwrite(raw, 1, 104, fp) != 104) {
+        printf("cannot write %s\n", path);
+        exit(2);
+    }
+    fclose(fp);
+}
+
+/* settings.dat with one byte changed (6 is the theme, 8 the font), checksum and all. */
+static void write_settings_byte(const char *path, int offset, int value)
 {
     uint8_t raw[104];
-    uint32_t sum = 2166136261u;
     FILE *fp = fopen(path, "rb");
 
     if (!fp || fread(raw, 1, sizeof(raw), fp) != sizeof(raw)) {
@@ -1018,15 +1033,8 @@ static void write_settings_with_theme(const char *path, int theme)
         exit(2);
     }
     fclose(fp);
-    raw[6] = (uint8_t)theme;
-    for (int i = 0; i < 100; i++) sum = (sum ^ raw[i]) * 16777619u;     /* FNV-1a */
-    for (int i = 0; i < 4; i++) raw[100 + i] = (uint8_t)(sum >> (8 * i));
-    fp = fopen(path, "wb");
-    if (!fp || fwrite(raw, 1, sizeof(raw), fp) != sizeof(raw)) {
-        printf("cannot write %s\n", path);
-        exit(2);
-    }
-    fclose(fp);
+    raw[offset] = (uint8_t)value;
+    write_settings_raw(path, raw);
 }
 
 static void test_settings(void)
@@ -1039,13 +1047,39 @@ static void test_settings(void)
     CHECK_INT(THEME_DARK, 0);
     CHECK_INT(THEME_LIGHT, 1);
     CHECK_INT(THEME_PINK, 2);
-    CHECK_INT(THEME_COUNT, 3);
+    CHECK_INT(THEME_SEPIA, 3);
+    CHECK_INT(THEME_FOREST, 4);
+    CHECK_INT(THEME_DUSK, 5);
+    CHECK_INT(THEME_NIGHT, 6);
+    CHECK_INT(THEME_CONTRAST, 7);
+    CHECK_INT(THEME_COUNT, 8);
+    CHECK_INT(FAMILY_SERIF, 0);
+    CHECK_INT(FAMILY_SANS, 1);
+    CHECK_INT(FAMILY_CLASSIC, 2);
+    CHECK_INT(FAMILY_SLAB, 3);
+    CHECK_INT(FAMILY_ROUNDED, 4);
+    CHECK_INT(FAMILY_DYSLEXIC, 5);
+    CHECK_INT(FAMILY_COUNT, 6);
 
     snprintf(path, sizeof(path), "%ssettings.dat", tmp_dir);
     remove(path);
     settings_load(&back, tmp_dir);
     CHECK_INT(back.theme, THEME_DARK);          /* no file: the defaults */
     CHECK_INT(back.text_size, 1);
+    CHECK_INT(back.family, FAMILY_SERIF);
+
+    /* a settings.dat as the builds before this one wrote it: pink, extra
+     * large, sans, and the story read last */
+    {
+        uint8_t raw[104] = {'A', 'O', '3', 'C', 1, 0, 2, 3, 1};
+        memcpy(raw + 20, "Bellflower", 10);
+        write_settings_raw(path, raw);
+        settings_load(&back, tmp_dir);
+        CHECK_INT(back.theme, THEME_PINK);
+        CHECK_INT(back.text_size, 3);
+        CHECK_INT(back.family, FAMILY_SANS);
+        CHECK(strcmp(back.last_story, "Bellflower") == 0);
+    }
 
     for (int id = 0; id < THEME_COUNT; id++) {
         settings_defaults(&s);
@@ -1060,23 +1094,41 @@ static void test_settings(void)
         CHECK_INT(back.family, 1);
         CHECK(strcmp(back.last_story, "Sample_Story") == 0);
     }
+    for (int family = 0; family < FAMILY_COUNT; family++) {
+        settings_defaults(&s);
+        s.theme = THEME_NIGHT;
+        s.family = family;
+        CHECK(settings_save(&s, tmp_dir));
+        settings_load(&back, tmp_dir);
+        CHECK_INT(back.family, family);
+        CHECK_INT(back.theme, THEME_NIGHT);
+    }
 
     /* a theme from a later build than this one reads as light, as every number
      * but 0 did when there were two themes; the rest of the file is still used */
-    write_settings_with_theme(path, THEME_COUNT);
+    write_settings_byte(path, 6, THEME_COUNT);
     settings_load(&back, tmp_dir);
     CHECK_INT(back.theme, THEME_LIGHT);
-    CHECK_INT(back.text_size, 2);
-    write_settings_with_theme(path, 255);
+    CHECK_INT(back.text_size, 1);
+    CHECK_INT(back.family, FAMILY_DYSLEXIC);
+    write_settings_byte(path, 6, 255);
     settings_load(&back, tmp_dir);
+    CHECK_INT(back.theme, THEME_LIGHT);
+
+    /* so does a font family from a later build, as sans */
+    write_settings_byte(path, 8, FAMILY_COUNT);
+    settings_load(&back, tmp_dir);
+    CHECK_INT(back.family, FAMILY_SANS);
     CHECK_INT(back.theme, THEME_LIGHT);
 
     /* and a theme that is out of range in memory is not written as such */
     settings_defaults(&s);
     s.theme = 40;
+    s.family = 40;
     CHECK(settings_save(&s, tmp_dir));
     settings_load(&back, tmp_dir);
     CHECK(back.theme >= 0 && back.theme < THEME_COUNT);
+    CHECK(back.family >= 0 && back.family < FAMILY_COUNT);
 
     /* a damaged file falls back to the defaults */
     {

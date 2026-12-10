@@ -20,22 +20,16 @@ static int advance_cb(void *user, int base, uint8_t style, uint32_t cp)
     return font_advance(font_for(base, style), cp);
 }
 
-/* 1.25 x the font size: 16 px text on a 20 px line. */
-static int line_height_for(FontId font)
-{
-    return (font_size(font) * 5 + 2) / 4;
-}
-
 void reader_configure(Reader *r)
 {
     LayoutConfig *cfg = &r->cfg;
-    int body = line_height_for(FONT_BODY);
+    int body = font_line_height(FONT_BODY);     /* 16 px text on a 20 px line */
 
     cfg->page_x = 14;
     cfg->page_w = SCREEN_W - 2 * 14;
     cfg->line_h[BASE_BODY] = body;
-    cfg->line_h[BASE_H1] = line_height_for(FONT_H1);
-    cfg->line_h[BASE_H2] = line_height_for(FONT_H2);
+    cfg->line_h[BASE_H1] = font_line_height(FONT_H1);
+    cfg->line_h[BASE_H2] = font_line_height(FONT_H2);
     cfg->line_h[BASE_H3] = body;
     cfg->para_gap = body * 2 / 5;
     cfg->quote_step = 14;
@@ -501,15 +495,25 @@ static pixel_t contrast_for(pixel_t bg)
     return gfx_luma(bg) >= 128 ? PIX_HEX(0x1B1D25) : PIX_HEX(0xE6E9F1);
 }
 
-/* Colour to draw text in, given the formatting in effect.  Authors pick
- * colours for a white page; make sure they still read on ours. */
+/*
+ * Colour to draw text in, given the formatting in effect.  Authors pick
+ * colours for a white page; make sure they still read on ours.  A theme for
+ * the dark tones down the fills of authors' boxes and highlights (`back` is
+ * already one), and their colours for text on the page; text on a fill of
+ * their own keeps its colour, so that it keeps its contrast with the fill.
+ * On the page, a colour that does not read gives way to the theme's own ink.
+ */
 static pixel_t ink(const InlineState *st, pixel_t base_fg, pixel_t back)
 {
-    pixel_t bg = (st->style & ST_BG) ? st->bg : back;
+    pixel_t bg = (st->style & ST_BG) ? ui_muted(st->bg) : back;
     pixel_t fg = (st->style & ST_FG) ? st->fg : base_fg;
 
     /* identical on purpose: text that was blacked out stays blacked out */
-    if ((st->style & (ST_FG | ST_BG)) == (ST_FG | ST_BG) && st->fg == st->bg) return fg;
+    if ((st->style & (ST_FG | ST_BG)) == (ST_FG | ST_BG) && st->fg == st->bg) return bg;
+    if (bg == theme.bg) {
+        if (st->style & ST_FG) fg = ui_muted(fg);
+        return gfx_readable(fg, bg, theme.text);
+    }
     return gfx_readable(fg, bg, contrast_for(bg));
 }
 
@@ -526,7 +530,7 @@ static void draw_decor(const Reader *r, Canvas *c, const Line *ln, int sy)
                     | ((ln->flags & LF_BOX_LAST) ? CORNERS_BOTTOM : 0);
         int radius = (ln->flags & LF_BOX_FULL) ? 5 : 9;
 
-        gfx_round_rect(c, ln->box_x, top, ln->box_w, bottom - top, radius, ln->box_bg, corners);
+        gfx_round_rect(c, ln->box_x, top, ln->box_w, bottom - top, radius, ui_muted(ln->box_bg), corners);
     }
     for (int q = 0; q < depth; q++) {
         int top = sy - (q < joined ? ln->pre : 0);
@@ -551,7 +555,7 @@ static void draw_text_line(Reader *r, Canvas *c, const Line *ln, int sy)
     st.fg = ln->fg;
     st.bg = ln->bg;
     if (ln->flags & LF_BOX) {
-        back = ln->box_bg;
+        back = ui_muted(ln->box_bg);
         base_fg = gfx_readable(ln->box_fg, back, contrast_for(back));
     } else {
         back = theme.bg;
@@ -590,7 +594,7 @@ static void draw_text_line(Reader *r, Canvas *c, const Line *ln, int sy)
         }
 
         font_glyph(font, cp, &g);
-        if (st.style & ST_BG) gfx_fill_rect(c, x, sy, g.adv, ln->h, st.bg);
+        if (st.style & ST_BG) gfx_fill_rect(c, x, sy, g.adv, ln->h, ui_muted(st.bg));
         if (g.alpha)
             gfx_blit_alpha(c, x + g.xoff, baseline - font_ascent(font) + g.yoff, g.alpha, g.w, g.h, color);
         if (st.style & ST_UNDERLINE) gfx_fill_rect(c, x, baseline + 2, g.adv, 1, color);

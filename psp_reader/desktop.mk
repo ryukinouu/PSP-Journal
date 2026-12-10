@@ -37,7 +37,7 @@ $(BUILD)/pspjournal: $(OBJS)
 $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
 	$(CC) $(WARN) $(CFLAGS) -DSDL_MAIN_HANDLED $(SDL_CFLAGS) -c -o $@ $<
 
-$(BUILD)/assets.o: src/assets.S $(wildcard assets/fonts/*.ttf) | $(BUILD)
+$(BUILD)/assets.o: src/assets.S $(wildcard assets/fonts/*.ttf assets/fonts/*.otf) | $(BUILD)
 	$(CC) -c -o $@ $<
 
 $(BUILD)/test_layout: tests/test_layout.c $(CORE) $(HEADERS) | $(BUILD)

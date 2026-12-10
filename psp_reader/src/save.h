@@ -2,7 +2,7 @@
  * Persistent state.
  *
  *   books/<story>/save.dat   where the reader is in that story
- *   settings.dat             theme, text size, last story (next to EBOOT.PBP)
+ *   settings.dat             theme, text size, font, last story (next to EBOOT.PBP)
  *
  * Both are tiny fixed-size little-endian records with a magic number, a
  * version and a checksum.  A file that fails any of those checks is ignored,
@@ -29,7 +29,7 @@ bool save_write(const char *story_dir, const Bookmark *mark);
 typedef struct {
     int theme;              /* THEME_DARK, THEME_LIGHT, ... (ui.h) */
     int text_size;          /* 0 .. TEXT_SIZE_COUNT - 1 */
-    int family;             /* FAMILY_SERIF / FAMILY_SANS (fonts.h) */
+    int family;             /* FAMILY_SERIF, FAMILY_SANS, ... (fonts.h) */
     char last_story[80];    /* folder name of the story opened last */
 } Settings;
 

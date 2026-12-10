@@ -39,7 +39,7 @@ PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
 
 # The fonts are embedded with .incbin: rebuild when they change.
-src/assets.o: src/assets.S $(wildcard assets/fonts/*.ttf)
+src/assets.o: src/assets.S $(wildcard assets/fonts/*.ttf assets/fonts/*.otf)
 
 # Every source includes a few of the headers; rebuilding all of them when
 # one changes keeps this file simple and the build correct.
