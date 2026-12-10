@@ -658,9 +658,9 @@ reader can draw.
 
 ## Fonts and licences
 
-PSP-Journal itself (the downloader, the reader, the tools, the tests and the
-artwork) is released under the [GPL-3.0-or-later licence](LICENSE). The fonts are other
-people's work and keep their own licences.
+Copyright (C) 2026 Mahir Hassan. PSP-Journal itself (the downloader, the reader, the tools, the tests and
+the artwork) is free software: you can share and change it under the GNU General Public License, version 3 or
+(at your option) any later version. See [LICENSE](LICENSE). The licence covers the code, not the Raven Suite name, the raven logo or the apps' names and icons: see [TRADEMARKS.md](TRADEMARKS.md). The fonts are other people's work and keep their own licences.
 
 The reader embeds subsets of the following typefaces, renamed as their
 licences ask of modified versions (their licences reserve the names Charis,
