@@ -90,6 +90,61 @@ jobs:
           name: PSP-Journal-windows
           path: dist/PSP-Journal.exe
 
+  # Signs the tried program with Raven Suite's code signing certificate (Azure Artifact Signing),
+  # so Windows names its publisher: for a push to main, which publishes it, and for a run started
+  # by hand on main. Only this job can sign: it runs in the "signing" environment, whose sign-in
+  # Azure accepts for main and v* tags of this repository only. The signed program replaces the
+  # unsigned one among the run's files, after it has been started once more.
+  sign:
+    name: Sign the Windows executable
+    needs: downloader-exe
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    environment: signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSP-Journal-windows
+          path: dist
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://eus.codesigning.azure.net/
+          signing-account-name: ravensuite
+          certificate-profile-name: ravensuite
+          files: ${{ github.workspace }}\dist\PSP-Journal.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: PSP-Journal
+          description-url: https://raven-suite.com/
+      # PyInstaller keeps the program's files at the end of the executable, where the signature
+      # goes too, so the signed program has to start once more.
+      - name: Check the signature
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature dist/PSP-Journal.exe
+          if ($sig.Status -ne 'Valid') { throw "PSP-Journal.exe is not signed: $($sig.StatusMessage)" }
+          "Signed by $($sig.SignerCertificate.Subject), timestamped by $($sig.TimeStamperCertificate.Subject)"
+      - name: Start the signed program
+        shell: bash
+        run: |
+          set -o pipefail
+          dist/PSP-Journal.exe --self-test 2>&1 | tee try.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSP-Journal-windows
+          overwrite: true
+          if-no-files-found: error
+          path: dist/PSP-Journal.exe
+
   # Built on the oldest Ubuntu that GitHub offers: the program needs the C library of the
   # system it was built on, or a newer one, so this is what lets it run on older systems too.
   downloader-linux:
@@ -296,11 +351,12 @@ jobs:
     if: >-
       !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.downloader.result == 'success' && needs.downloader-exe.result == 'success' &&
+      needs.sign.result == 'success' &&
       needs.downloader-linux.result == 'success' &&
       needs.reader-desktop.result == 'success' && needs.reader-psp.result == 'success' &&
       (needs.downloader-macos.result == 'success' ||
        (needs.downloader-macos.result == 'skipped' && needs.downloader.outputs.new-release != 'true'))
-    needs: [downloader, downloader-exe, downloader-linux, downloader-macos, reader-desktop, reader-psp]
+    needs: [downloader, downloader-exe, sign, downloader-linux, downloader-macos, reader-desktop, reader-psp]
     runs-on: ubuntu-latest
     # one at a time, so that two pushes in a row cannot publish out of order
     concurrency:
@@ -326,6 +382,11 @@ jobs:
         run: |
           mkdir -p PSPJournal/books PSPJournal/catalog
           zip -r PSPJournal.zip PSPJournal
+      # What is new in a version, when release-notes/vX.Y.Z.md says it: the start of its release.
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          sparse-checkout: release-notes
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
@@ -374,6 +435,15 @@ jobs:
             if [ -z "$mac" ]; then
               echo "::warning title=No macOS app::read-v$VERSION is published without the macOS app, which was not built."
             fi
+            # The version's notes, if any, then the files under their own heading (Raven, the Discord
+            # server's bot, posts a release's opening lines and changes, not its list of files).
+            {
+              if [ -f "source/release-notes/v$VERSION.md" ]; then
+                cat "source/release-notes/v$VERSION.md"
+                echo
+              fi
+              printf '## Download\n\n%s %s\n' "$FILES" "$macnote"
+            } > notes.md
             gh release create "read-v$VERSION" PSP-Journal.exe PSP-Journal-linux-x86_64 $mac PSPJournal.zip PSPJournal/EBOOT.PBP \
-              --latest=false --title "PSP-Journal $VERSION" --notes "$FILES $macnote"
+              --latest=false --title "PSP-Journal $VERSION" --notes-file notes.md
           fi
