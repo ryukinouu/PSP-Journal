@@ -23,7 +23,8 @@
 #include <stdint.h>
 
 #define APP_NAME    "PSP-Journal"
-#define APP_VERSION "1.4.1"
+#define APP_TITLE   "Journal"          /* at the top of the library */
+#define APP_VERSION "1.4.2"
 
 #define SCREEN_W 480
 #define SCREEN_H 272

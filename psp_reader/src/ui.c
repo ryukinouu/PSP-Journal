@@ -518,7 +518,7 @@ void ui_header_home(Canvas *c, const char *detail)
 {
     header_bar(c);
     ui_app_tile(c, 10, (UI_HEADER_H - 1 - 16) / 2, 16);
-    header(c, 33, APP_NAME, detail);
+    header(c, 33, APP_TITLE, detail);
 }
 
 /* The face buttons get their PlayStation colours, toned to suit the theme. */
