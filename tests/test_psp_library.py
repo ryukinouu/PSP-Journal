@@ -300,7 +300,7 @@ def test_folders_of_earlier_libraries(monkeypatch, tmp_path):
     assert paths.computer_libraries(str(chosen)) == [chosen, paths.CHECKOUT / "output"]
     assert paths.computer_libraries(str(paths.CHECKOUT / "output")) == [paths.CHECKOUT / "output"]
 
-    # packaged: Documents, under the name of today and the one from the AO3-PSP days
+    # packaged: Documents, under the name PSP-Journal and the one from the AO3-PSP days
     documents = tmp_path / "Documents"
     monkeypatch.setattr(paths, "FROZEN", True)
     monkeypatch.setattr(paths, "documents_dir", lambda: documents)

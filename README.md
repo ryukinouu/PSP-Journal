@@ -244,7 +244,7 @@ Pro there too: the downloader looks for Raven Suite's file in
 ## Browsing on the PSP
 
 The PSP cannot reach AO3 by itself (its browser and its network software are
-too old for today's web), and the reader is an offline program by design.
+too old for modern websites), and the reader is an offline program by design.
 What it can do is show you a list that the downloader brought along, and
 remember what you picked.
 
@@ -585,7 +585,7 @@ on every push.
 **The two halves are tested against each other.** The catalogs the reader's
 tests browse are not written by hand: the downloader makes them from the
 saved listing pages its own tests parse, and a test fails if the files in
-the repository are not what it would write today.
+the repository are not what it writes from them.
 
 ### Limits
 

@@ -476,7 +476,7 @@ class App(ctk.CTk):
 
         self._set_target(self.settings["psp_dir"], announce=False)
         if not self._connected and self._sticks:
-            # nothing chosen yet, or the PSP has another drive letter today
+            # nothing chosen yet, or the PSP has another drive letter this time
             self._set_target(str(self._sticks[0]), announce=False)
         self.bind("<Control-Return>", lambda e: self.start_download())
         if sys.platform == "darwin":
