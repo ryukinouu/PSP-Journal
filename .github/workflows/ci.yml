@@ -145,9 +145,8 @@ jobs:
           name: PSP-Journal-linux
           path: dist/PSP-Journal-linux-x86_64
 
-  # The macOS app. A macOS minute counts ten times against this private repository's monthly
-  # allowance, so the app is only built for a build that makes a new read-vX.Y.Z (see the
-  # downloader job), and when the workflow is started by hand.
+  # The macOS app, built only for a build that makes a new read-vX.Y.Z (see the downloader
+  # job), and when the workflow is started by hand.
   downloader-macos:
     name: Downloader (macOS app)
     needs: downloader
@@ -273,7 +272,7 @@ jobs:
 
   # Once everything above has passed on main: publish this build in the public
   # raven-suite-releases repository, so the reader and the downloader can be had
-  # without building them (this repository is private).
+  # without building them.
   #
   # "read-latest", a pre-release, is replaced by every build: the downloader's
   # Install reader app button fetches EBOOT.PBP from there, and so do links to

@@ -468,8 +468,7 @@ pass on `main`, the workflow replaces the
 [latest build](https://github.com/ryukinouu/raven-suite-releases/releases/tag/read-latest)
 release with the new `EBOOT.PBP`, `PSP-Journal.exe` and
 `PSP-Journal-linux-x86_64`, so those downloads are always the current code.
-The macOS app costs ten times as many of this private repository's build
-minutes, so it is built only when the version is raised (and when the
+The macOS app is built only when the version is raised (and when the
 workflow is started by hand); the latest build release carries the one of
 the current version. That release lives in the public
 `raven-suite-releases` repository, where Raven Suite installs PSP-Journal from; the

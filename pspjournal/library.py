@@ -57,8 +57,7 @@ SAVE_FILE = "save.dat"
 REQUESTS_FILE = "requests.txt"
 
 # The latest reader build, from the public repository that holds the Raven Suite
-# downloads (this repository is private, so its own releases cannot be downloaded
-# by anyone else).
+# downloads.
 READER_URL = "https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/EBOOT.PBP"
 # The reader released together with a version of this program.  The reader
 # carries the same version (psp_reader/src/common.h; the tests hold them equal).
