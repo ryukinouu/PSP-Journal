@@ -49,9 +49,11 @@ The project has two halves that meet at a small, documented file format:
 
 **1. The downloader.** On Windows, download
 [PSP-Journal.exe](https://github.com/ryukinouu/raven-suite-releases/releases/download/read-latest/PSP-Journal.exe)
-and run it. There is nothing to install, Python included. The file is not
-code-signed, so the first time Windows asks whether you are sure: **More
-info → Run anyway**. For Linux and macOS there are downloads too: see
+and run it. There is nothing to install, Python included. The file is
+code-signed (publisher: Mahir Hassan). Windows SmartScreen may still ask
+whether you are sure, as it does with programs that few people have
+downloaded: **More info → Run anyway**. For Linux and macOS there are
+downloads too: see
 [Linux and macOS](#linux-and-macos).
 
 To run from the source instead, you need Python 3.10+ (with Tk: on Linux,
