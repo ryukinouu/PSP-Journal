@@ -35,7 +35,7 @@ def test_429_is_retried_with_backoff_then_succeeds():
         [FakeResponse(429), FakeResponse(503), FakeResponse(200, '<div id="workskin"></div>')])
     fetcher.get_work_html("1")
     assert len(fetcher.session.calls) == 3
-    assert clock.now >= 20 + 40 * 0.8                    # two growing waits
+    assert clock.now >= (20 + 40) * 0.85                 # two growing waits, each 85 to 115 %
     assert any("Retrying in" in m for m in messages)
 
 
