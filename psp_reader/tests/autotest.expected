@@ -1,0 +1,65 @@
+01_library: library, row 1 of 1, dark
+02_chapters: chapter list, row 1 of 5, no bookmark, dark
+03_about: about page, start, 16 px, serif, dark
+04_reading_dark: chapter 1, start, 16 px, serif, dark
+05_next_page: chapter 1, middle, 16 px, serif, dark
+05a_back_to_page_one: chapter 1, start, 16 px, serif, dark
+06_scrolled_three_lines: chapter 1, middle, 16 px, serif, dark
+07_reading_light: chapter 1, middle, 16 px, serif, light
+08_large_text: chapter 1, middle, 18 px, serif, light, toast "Large"
+09_options: chapter 1, middle, 18 px, serif, light, options open
+10_saved: chapter 1, middle, 16 px, serif, light, toast "Progress saved"
+11_next_chapter_prompt: chapter 1, middle, 16 px, serif, light, toast "Press again for the next chapter"
+12_messages_light: chapter 2, start, 16 px, serif, light
+12a_messages_pink: chapter 2, start, 16 px, serif, pink, toast "Pink"
+12b_messages_sepia: chapter 2, start, 16 px, serif, sepia
+12c_messages_forest: chapter 2, start, 16 px, serif, forest
+12d_messages_dusk: chapter 2, start, 16 px, serif, dusk
+12e_messages_night: chapter 2, start, 16 px, serif, night
+12f_messages_contrast: chapter 2, start, 16 px, serif, high contrast
+12g_messages_mono: chapter 2, start, 16 px, serif, monochrome
+13_messages_dark: chapter 2, start, 16 px, serif, dark
+14_messages_page_two: chapter 2, middle, 16 px, serif, dark
+15_formatting: chapter 3, middle, 16 px, serif, dark
+16_end_of_chapter: chapter 3, end, 16 px, serif, dark
+17_chapters_with_bookmark: chapter list, row 5 of 5, bookmark in chapter 3, dark
+18_library_with_progress: library, row 1 of 1, dark
+32_library_pink: library, row 1 of 1, pink
+33_chapters_pink: chapter list, row 1 of 5, bookmark in chapter 3, pink
+34_reading_pink: chapter 1, start, 16 px, serif, pink
+34a_reading_sepia: chapter 1, start, 16 px, serif, sepia
+34b_reading_forest: chapter 1, start, 16 px, serif, forest
+34c_reading_dusk: chapter 1, start, 16 px, serif, dusk
+34d_reading_night: chapter 1, start, 16 px, serif, night
+34e_reading_contrast: chapter 1, start, 16 px, serif, high contrast
+34f_options_contrast: chapter 1, start, 16 px, serif, high contrast, options open
+34fa_reading_mono: chapter 1, start, 16 px, serif, monochrome
+34fb_options_mono: chapter 1, start, 16 px, serif, monochrome, options open
+34g_reading_sans: chapter 1, start, 16 px, sans, dark
+34h_reading_classic: chapter 1, start, 16 px, classic, dark
+34i_reading_slab: chapter 1, start, 16 px, slab, dark
+34j_reading_rounded: chapter 1, start, 16 px, rounded, dark
+34k_options_dyslexic: chapter 1, start, 16 px, dyslexic, dark, options open
+34l_reading_dyslexic: chapter 1, start, 16 px, dyslexic, dark
+34m_reading_serif: chapter 1, start, 16 px, serif, dark
+34ma_options_vertical: chapter 1, middle, 16 px, serif, vertical reading, dark, options open
+34mb_reading_vertical: chapter 1, middle, 16 px, serif, vertical reading, dark
+34mc_vertical_a_line_down: chapter 1, middle, 16 px, serif, vertical reading, dark
+34md_vertical_next_page: chapter 1, middle, 16 px, serif, vertical reading, dark
+34me_vertical_page_back: chapter 1, middle, 16 px, serif, vertical reading, dark
+34mf_vertical_back_at_the_top: chapter 1, start, 16 px, serif, vertical reading, dark
+34mg_vertical_chapter_prompt: chapter 1, start, 16 px, serif, vertical reading, dark, toast "Press again for the next chapter"
+34mh_vertical_chapter_two: chapter 2, start, 16 px, serif, vertical reading, dark
+34mi_vertical_larger_text: chapter 2, start, 18 px, serif, vertical reading, dark, toast "Large"
+34mj_vertical_chapter_one: chapter 1, start, 18 px, serif, vertical reading, dark
+34mk_reading_horizontal: chapter 1, start, 16 px, serif, dark, toast "Medium"
+34n_library_sepia: library, row 1 of 1, sepia, toast "Sepia"
+34o_library_forest: library, row 1 of 1, forest, toast "Forest"
+34p_library_dusk: library, row 1 of 1, dusk, toast "Dusk"
+34q_library_night: library, row 1 of 1, night, toast "Night"
+34r_library_contrast: library, row 1 of 1, high contrast, toast "High contrast"
+34s_library_mono: library, row 1 of 1, monochrome, toast "Monochrome"
+35_remove_story: library, row 1 of 1, dark, asking to remove the story
+36_story_kept: library, row 1 of 1, dark
+39_story_removed: library, no stories, dark, toast "Story removed"
+40_library_empty: library, no stories, dark

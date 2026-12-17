@@ -1,0 +1,37 @@
+{h1}{center}The Keeper of Harrow Point
+
+{center}by PSP-Journal sample
+
+{hr}
+
+{h3}Summary
+
+{quote}Nobody delivers to Harrow Point, so when a parcel arrives with a telephone in it, the keeper of the lighthouse answers. A short original story used to demonstrate the reader.
+
+{h3}Details
+
+{b}Fandom: {/b}Original Work
+
+{b}Rating: {/b}General Audiences
+
+{b}Warnings: {/b}No Archive Warnings Apply
+
+{b}Category: {/b}Gen
+
+{b}Characters: {/b}Original Characters
+
+{b}Additional tags: {/b}Lighthouses, Text Messages, Epistolary, Demonstration
+
+{b}Language: {/b}English
+
+{b}Published: {/b}2026-12-02
+
+{b}Status: {/b}Complete
+
+{b}Words: {/b}1,018
+
+{b}Chapters: {/b}3/3
+
+{hr}
+
+{dim}{sm}This story is original text written for the PSP-Journal project. It is bundled as test data and is not hosted on the Archive.

@@ -1,0 +1,318 @@
+# Scripted tour of the reader.  Copy this file next to the app (beside
+# EBOOT.PBP on the PSP, or into the folder given to the desktop build) and
+# it drives the app instead of the pad, saving a screenshot at each stop to
+# shots/.  `make -f desktop.mk shots` runs it against tests/sample_story.
+#
+#   tap <button>         press and release
+#   hold <button> <n>    keep down for n frames
+#   wait <n>             idle for n frames
+#   shot <name>          save shots/<name>.bmp
+#   quit
+
+wait 20
+shot 01_library
+
+# open the story: the chapter list
+tap cross
+wait 20
+shot 02_chapters
+
+# "About this story"
+tap down
+tap cross
+wait 30
+shot 03_about
+tap circle
+wait 10
+
+# chapter 1
+tap down
+tap cross
+wait 30
+shot 04_reading_dark
+tap r
+wait 30
+shot 05_next_page
+# L undoes R exactly
+tap l
+wait 30
+shot 05a_back_to_page_one
+tap r
+wait 30
+tap down
+tap down
+tap down
+wait 30
+shot 06_scrolled_three_lines
+
+# light theme, larger text, options panel (the theme's name is shown for a
+# moment: wait for it to go)
+tap triangle
+wait 70
+shot 07_reading_light
+tap square
+wait 30
+shot 08_large_text
+wait 90
+tap select
+wait 10
+shot 09_options
+tap select
+wait 10
+tap square
+tap square
+tap square
+wait 100
+
+# save, then on to chapter 2 (two presses: the first one asks)
+tap start
+wait 10
+shot 10_saved
+wait 100
+tap right
+wait 10
+shot 11_next_chapter_prompt
+tap right
+wait 40
+shot 12_messages_light
+# the theme key goes round: light, pink, sepia, forest, dusk, night, high
+# contrast, monochrome and dark.  Authors' colours (the bubbles) in each;
+# monochrome shows them as greys, and the record says so if it does not
+tap triangle
+wait 10
+shot 12a_messages_pink
+tap triangle
+wait 70
+shot 12b_messages_sepia
+tap triangle
+wait 70
+shot 12c_messages_forest
+tap triangle
+wait 70
+shot 12d_messages_dusk
+tap triangle
+wait 70
+shot 12e_messages_night
+tap triangle
+wait 70
+shot 12f_messages_contrast
+tap triangle
+wait 70
+shot 12g_messages_mono
+tap triangle
+wait 70
+shot 13_messages_dark
+tap r
+wait 30
+shot 14_messages_page_two
+
+# chapter 3: formatting
+tap right
+tap right
+wait 40
+tap r
+wait 30
+shot 15_formatting
+hold r 120
+wait 30
+shot 16_end_of_chapter
+
+# back out: the bookmark shows in both lists
+tap circle
+wait 20
+shot 17_chapters_with_bookmark
+tap circle
+wait 20
+shot 18_library_with_progress
+
+# the pink theme: the library, the chapter list and a page
+tap triangle
+tap triangle
+wait 70
+shot 32_library_pink
+tap cross
+wait 20
+shot 33_chapters_pink
+tap down
+tap down
+tap cross
+wait 30
+shot 34_reading_pink
+
+# the same page in the themes after pink, and round to dark again
+tap triangle
+wait 70
+shot 34a_reading_sepia
+tap triangle
+wait 70
+shot 34b_reading_forest
+tap triangle
+wait 70
+shot 34c_reading_dusk
+tap triangle
+wait 70
+shot 34d_reading_night
+tap triangle
+wait 70
+shot 34e_reading_contrast
+tap select
+wait 10
+shot 34f_options_contrast
+tap select
+tap triangle
+wait 70
+shot 34fa_reading_mono
+tap select
+wait 10
+shot 34fb_options_mono
+tap select
+tap triangle
+wait 70
+
+# and in each font: SELECT, down to Font, right, SELECT again
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34g_reading_sans
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34h_reading_classic
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34i_reading_slab
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34j_reading_rounded
+tap select
+tap down
+tap down
+tap right
+wait 10
+shot 34k_options_dyslexic
+tap select
+wait 30
+shot 34l_reading_dyslexic
+# after the last font comes the first
+tap select
+tap down
+tap down
+tap right
+tap select
+wait 30
+shot 34m_reading_serif
+
+# a chapter in vertical reading (see above): it stays where it was, a line
+# down is Left, a page on is L and back is R, and Down goes to the next
+# chapter, at the second press
+tap r
+wait 30
+tap select
+tap down
+tap down
+tap down
+tap right
+wait 10
+shot 34ma_options_vertical
+tap select
+wait 30
+shot 34mb_reading_vertical
+tap left
+wait 30
+shot 34mc_vertical_a_line_down
+tap l
+wait 30
+shot 34md_vertical_next_page
+tap r
+wait 30
+shot 34me_vertical_page_back
+hold right 240
+wait 40
+shot 34mf_vertical_back_at_the_top
+tap down
+wait 10
+shot 34mg_vertical_chapter_prompt
+tap down
+wait 40
+shot 34mh_vertical_chapter_two
+tap square
+wait 40
+shot 34mi_vertical_larger_text
+tap up
+wait 10
+tap up
+wait 40
+shot 34mj_vertical_chapter_one
+# the usual way again, and the text as it was
+tap select
+tap down
+tap down
+tap down
+tap left
+tap select
+tap square
+tap square
+tap square
+wait 40
+shot 34mk_reading_horizontal
+
+# back to the library, and round the themes there once more: each one says
+# its name as it comes
+tap circle
+wait 10
+tap circle
+wait 20
+tap triangle
+tap triangle
+tap triangle
+wait 10
+shot 34n_library_sepia
+tap triangle
+wait 10
+shot 34o_library_forest
+tap triangle
+wait 10
+shot 34p_library_dusk
+tap triangle
+wait 10
+shot 34q_library_night
+tap triangle
+wait 10
+shot 34r_library_contrast
+tap triangle
+wait 10
+shot 34s_library_mono
+tap triangle
+wait 70
+
+# START asks before it removes the story; circle keeps it
+tap start
+wait 10
+shot 35_remove_story
+tap circle
+wait 10
+shot 36_story_kept
+
+# and now the story, for good: files, bookmark and folder
+tap start
+wait 10
+tap cross
+wait 20
+shot 39_story_removed
+wait 110
+shot 40_library_empty
+quit

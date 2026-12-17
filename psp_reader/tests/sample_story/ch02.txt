@@ -1,0 +1,56 @@
+{h1}{center}Chapter 2: Signal
+
+{center}{dim}{sm}Today 06:14
+
+{bubble=L:E5E5EA:000000}is this the lighthouse
+
+{bubble=L:E5E5EA:000000}sorry. is this the person AT the lighthouse
+
+{bubble=R:0B84FE:FFFFFF}Who is this?
+
+{bubble=L:E5E5EA:000000}oh good it works
+
+{bubble=L:E5E5EA:000000}i’m on a boat about nine miles off your rock and i think my compass is lying to me
+
+{bubble=R:0B84FE:FFFFFF}You have a phone signal nine miles out but no working compass.
+
+{bubble=L:E5E5EA:000000}i know how it sounds 😅
+
+{center}{dim}{sm}Today 06:19
+
+{bubble=R:0B84FE:FFFFFF}What can you see?
+
+{bubble=L:E5E5EA:000000}fog. a gull that hates me. more fog
+
+{bubble=L:E5E5EA:000000}and a light, sometimes, low on the left. two short and a long
+
+Odile looked up at her own lamp, which had been dark since dawn, and then at the switch on the wall beside it, which she had never once had cause to touch in daylight.
+
+{bubble=R:0B84FE:FFFFFF}That isn’t me. Mine is one long, every twelve seconds.
+
+{bubble=R:0B84FE:FFFFFF}Two short and a long is the wreck buoy on Carrow Bank. {b}Do not go towards it.{/b}
+
+{bubble=L:E5E5EA:000000}ok
+
+{bubble=L:E5E5EA:000000}ok that’s. i was going towards it
+
+{bubble=F:FFF4CE:5C4A00}{b}Low battery{/b}
+10% remaining. Connect to a charger.
+
+{bubble=R:0B84FE:FFFFFF}Listen. I’m going to light the lamp. One long flash, twelve seconds dark. Put it on your right and keep it there.
+
+{bubble=R:0B84FE:FFFFFF}Tell me when you see it.
+
+She threw the switch. Above her the old motor caught, coughed, and began to turn, and the first beam of the day went out over the water like a door opening.
+
+{center}{dim}{sm}Today 06:31
+
+{bubble=L:E5E5EA:000000}i see it
+
+{bubble=L:E5E5EA:000000}oh that’s beautiful actually ✨
+
+{bubble=R:0B84FE:FFFFFF}On your right.
+
+{bubble=L:E5E5EA:000000}on my right 🫡
+
+{bubble=C:F2F2F7:8E8E93}{sm}SIGNAL is no longer connected

@@ -1,0 +1,39 @@
+{h1}{center}Chapter 1: Low Tide
+
+{h3}Notes
+
+{quote}{dim}This short story ships with the reader as a demonstration. It is original text written for the project, and it exercises the formatting the converter understands.
+
+{hr}
+
+The lamp at Harrow Point had not needed a keeper since the year the mainland ran a cable out to it, but nobody had told Odile, and so she kept it anyway.
+
+She kept it the way her aunt had: brass first, then glass, then the long climb with a rag over one shoulder and the radio murmuring in her coat pocket. Ninety-one steps. She had counted them so often that her knees announced each landing before her feet reached it.
+
+{i}Brass, glass, stairs,{/i} her aunt used to say. {i}Do them in that order and the sea will leave you alone.{/i}
+
+The sea had not, in fact, ever left anyone alone. But it was a good order to do things in.
+
+On the morning this story begins, the tide was as far out as it ever went. The causeway lay bare and shining, a grey ribbon stitched with weed, and at the far end of it stood a figure with a bicycle and what was unmistakably a {b}parcel{/b}.
+
+Nobody delivered to Harrow Point. The post office had given up in 1987, with a letter that Odile’s aunt had framed and hung in the kitchen:
+
+{quote}Dear Miss Verrin,
+
+{quote}We regret that we are no longer able to guarantee delivery to addresses which are, for eleven hours in every twenty-four, {i}underwater{/i}.
+
+{quote}{right}Yours faithfully, &c.
+
+Odile wiped her hands, took the stairs two at a time—eighty-nine, ninety, ninety-one—and reached the door just as the cyclist reached the step.
+
+“Signed for,” said the cyclist, who was about nineteen and soaked to the knee. “You’re Verrin? There’s a phone in it. They said to tell you there’s a phone in it and that you should turn it on.”
+
+“Who said?”
+
+“The office.” He was already wheeling the bicycle round, one eye on the water. “I’ve got forty minutes before that road isn’t a road. Sorry.”
+
+She watched him go. The parcel was the size of a paperback and weighed almost nothing.
+
+Inside, wrapped in a page torn from a tide table, was a telephone with a cracked corner and a single contact saved under the name {b}SIGNAL{/b}.
+
+It buzzed before she had finished unwrapping it.

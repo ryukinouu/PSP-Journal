@@ -1,0 +1,32 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Downloaded stories and local app state
+/output/
+
+# Upstream font downloads (the built subsets in psp_reader/assets/fonts are committed)
+/tools/.font_cache/
+
+# PSP build products
+psp_reader/**/*.o
+psp_reader/*.elf
+psp_reader/*.prx
+psp_reader/PARAM.SFO
+psp_reader/EBOOT.PBP
+psp_reader/build/
+psp_reader/src/.*-version
+/dist/
+
+# PyInstaller's work folder (the executable itself lands in /dist/)
+/build/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

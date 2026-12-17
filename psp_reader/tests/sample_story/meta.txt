@@ -1,0 +1,27 @@
+format: 1
+title: The Keeper of Harrow Point
+author: PSP-Journal sample
+work_id: 4000000001
+url: 
+fandoms: Original Work
+rating: General Audiences
+warnings: No Archive Warnings Apply
+categories: Gen
+relationships: 
+characters: Original Characters
+tags: Lighthouses, Text Messages, Epistolary, Demonstration
+series: 
+language: English
+published: 2026-12-02
+updated: 2026-12-02
+status: Complete
+words: 1018
+chapters: 3
+chapters_planned: 3/3
+downloaded: 2026-12-02
+summary: Nobody delivers to Harrow Point, so when a parcel arrives with a telephone in it, the keeper of the lighthouse answers. A short original story used to demonstrate the reader.
+
+[chapters]
+ch01.txt	394	Low Tide
+ch02.txt	246	Signal
+ch03.txt	378	High Water

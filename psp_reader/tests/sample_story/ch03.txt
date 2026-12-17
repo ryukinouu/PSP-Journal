@@ -1,0 +1,52 @@
+{h1}{center}Chapter 3: High Water
+
+The boat came in at the top of the tide, which is the only time a boat can come in at Harrow Point, and it came in badly.
+
+Its name was painted on the bow in a careful hand and then, less carefully, corrected:
+
+{center}{s}Seaworthy{/s} {b}Mostly{/b}
+
+A woman in a yellow coat threw Odile a rope, missed, apologised, and threw it again.
+
+“You’re the lighthouse,” she said.
+
+“I’m the keeper.”
+
+“Right. Yes. Sorry.” She held up a telephone with a cracked corner, the twin of the one in Odile’s pocket. Its screen was black. “It died about a minute after you said {i}on your right{/i}. I’ve been saying it out loud ever since so I wouldn’t forget.”
+
+{h2}The log
+
+Odile’s aunt had kept the station log in pencil, in a hand like a row of fence posts. Odile kept it too. That evening’s entry ran:
+
+{m}18:02  HW 5.1 m. Wind SW 3, backing.{/m}
+{m}18:10  Vessel MOSTLY alongside, 1 aboard.{/m}
+{m}18:11  Lamp lit 06:24 to 07:40, daylight.{/m}
+{m}18:11  Reason: {/m}{m}{u}asked nicely{/u}{/m}
+
+She looked at the last line for some time. Then she added, underneath, in ink:
+
+{quote}Things the lamp is for:
+
+{quote}{indent=1}1. Ships.
+2. Fog.
+3. {fg=C0392B}Anyone who asks.{/fg}
+
+{h2}Afterwards
+
+The yellow-coated woman stayed for tea and then for the tide, since there was no leaving until it turned. She fixed the hinge on the lamp-room door without being asked. She said her name was Wren, and that she had borrowed the boat, and that the person she had borrowed it from did not strictly know yet.
+
+“You could have rung the coastguard,” Odile said.
+
+“I did. They gave me your number.” Wren turned her cup round by the handle. “They said, {i}there’s a woman out on the point who still keeps the light, try her, she’s nearer.{/i} They sent the phone out this morning so you’d have something to answer.”
+
+Outside, the causeway was coming up out of the sea again, link by link, the way it did twice a day whether anyone was watching or not.
+
+{center}★ ★ ★
+
+{right}{i}— from the Harrow Point log, vol. 61{/i}
+
+{hr}
+
+{h3}Notes
+
+{quote}{dim}{sm}Thank you for reading. Tide times in this story are approximate; please consult a real almanac before sailing anywhere on the strength of fiction.

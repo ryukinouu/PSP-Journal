@@ -1,0 +1,13 @@
+format: 2
+kind: comic
+title: Night Tide
+author: PSP-Journal sample
+reading: down
+pages: 3
+chapters: 1
+source: cbz
+downloaded: 2026-12-15
+summary: Stands for a comic on the Memory Stick: the base version lists it.
+
+[chapters]
+c001.pjc	3	

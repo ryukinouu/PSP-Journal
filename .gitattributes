@@ -1,0 +1,20 @@
+# Text files are stored with LF line endings and checked out that way on
+# every platform.  This matters on Windows: the PSP build runs in a Linux
+# container on the working tree, where a Makefile with CRLF endings fails.
+* text=auto eol=lf
+
+*.ttf binary
+*.otf binary
+*.png binary
+*.PNG binary
+*.bmp binary
+*.ico binary
+*.PBP binary
+*.epub binary
+*.cbz binary
+*.pjc binary
+*.mobi binary
+*.docx binary
+# (a text file in an old encoding, on purpose)
+tests/fixtures/book_cp1252.txt -text
+*.dat binary

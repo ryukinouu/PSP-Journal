@@ -1,0 +1,4 @@
+01_shelf: library, row 1 of 2, dark
+02_comic_not_opened: library, row 1 of 2, dark, toast "Comics come with Raven Suite Pro"
+03_comic_not_removed: library, row 1 of 2, dark, toast "Comics come with Raven Suite Pro"
+04_story_opens: chapter list, row 1 of 5, no bookmark, dark

@@ -1,0 +1,26 @@
+# A comic on the shelf of the base version: it is listed, and comes with
+# Raven Suite Pro.  `make -f desktop.mk shots` runs this against the sample
+# story and tests/sample_shelf/, which stands for a comic that the Pro
+# version of the downloader made.
+
+wait 20
+shot 01_shelf
+
+# the comic is not opened ...
+tap cross
+wait 10
+shot 02_comic_not_opened
+wait 200
+
+# ... and not removed
+tap start
+wait 10
+shot 03_comic_not_removed
+wait 200
+
+# the story beside it opens as ever
+tap down
+tap cross
+wait 20
+shot 04_story_opens
+quit

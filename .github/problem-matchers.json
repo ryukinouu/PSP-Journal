@@ -1,0 +1,39 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "gcc",
+      "pattern": [
+        {
+          "regexp": "^(?:\\.\\./)*(.+?):(\\d+):(\\d+):\\s+(?:fatal\\s+)?(warning|error):\\s+(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      ]
+    },
+    {
+      "owner": "linker",
+      "severity": "error",
+      "pattern": [
+        {
+          "regexp": "^(.*(?:undefined reference to|multiple definition of|cannot find -l|No rule to make target).*)$",
+          "message": 1
+        }
+      ]
+    },
+    {
+      "owner": "layout-tests",
+      "severity": "error",
+      "pattern": [
+        {
+          "regexp": "^\\s*FAIL\\s+(.+?):(\\d+)\\s+(.*)$",
+          "file": 1,
+          "line": 2,
+          "message": 3
+        }
+      ]
+    }
+  ]
+}
