@@ -20,7 +20,7 @@ PKG_CONFIG ?= pkg-config
 PRO   := $(if $(filter 1,$(RAVEN_BASE)),,$(wildcard ../pro/psp_reader))
 BUILD := build/desktop$(if $(PRO),-pro)
 
-MODULES := main platform gfx fonts markup stream layout library save ui reader util
+MODULES := main platform gfx fonts markup stream layout library save ui reader util catalog
 OBJS    := $(MODULES:%=$(BUILD)/%.o) $(BUILD)/assets.o
 HEADERS := $(wildcard src/*.h)
 
@@ -31,7 +31,7 @@ SDL_LIBS   := $(shell $(PKG_CONFIG) --libs sdl2 SDL2_ttf)
 
 # Sources the unit tests need: the layout engine, the library and the save
 # files have no SDL dependency.
-CORE := src/layout.c src/markup.c src/stream.c src/library.c src/save.c src/util.c
+CORE := src/layout.c src/markup.c src/stream.c src/library.c src/save.c src/util.c src/catalog.c
 
 .PHONY: all test shots clean
 all: $(BUILD)/pspjournal
@@ -63,14 +63,17 @@ test: $(BUILD)/test_layout $(PRO_SAMPLES)
 ifeq ($(PRO),)
 shots: $(BUILD)/pspjournal
 	rm -rf build/shots
-	mkdir -p build/shots/books
+	mkdir -p build/shots/books build/shots/catalog
 	cp -r tests/sample_story build/shots/books/Sample_Story
+	cp tests/sample_catalog/*.txt build/shots/catalog/
 	cp tests/autotest.txt build/shots/autotest.txt
 	SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software $(BUILD)/pspjournal build/shots
 	test -f build/shots/shots/done.txt
 	diff -u --strip-trailing-cr tests/autotest.expected build/shots/shots/states.txt
+	diff -u --strip-trailing-cr tests/requests.expected build/shots/shots/requests.txt
 	test ! -e build/shots/books/Sample_Story
 	test -d build/shots/books
+	test "$$(ls build/shots/catalog)" = Bookmarks_by_harrow_reader.txt
 	$(MAKE) -f desktop.mk shots-shelf
 
 # A comic on the shelf (tests/autotest_shelf.txt): listed, not opened and not

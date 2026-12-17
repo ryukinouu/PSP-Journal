@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "catalog.h"
 #include "common.h"
 #include "fonts.h"
 #include "gfx.h"
@@ -58,11 +59,12 @@ static const char *const story_ways[2] = {"Horizontal", "Vertical reading"};
 enum {
     SCREEN_LOADING,
     SCREEN_LIBRARY, SCREEN_CHAPTERS, SCREEN_READER,     /* the stories on the PSP */
+    SCREEN_BROWSE, SCREEN_CATALOG, SCREEN_WORK,         /* catalogs of stories that are not on the PSP */
     SCREEN_MORE,                                        /* (the Pro version's screens start here) */
 };
 
 /* A question laid over a list, waiting for its answer. */
-enum { CONFIRM_NONE, CONFIRM_STORY, CONFIRM_MORE };
+enum { CONFIRM_NONE, CONFIRM_STORY, CONFIRM_CATALOG, CONFIRM_MORE };
 
 /* Comics come with Raven Suite Pro, in the Pro version: here they are on the
  * shelf, and are not opened. */
@@ -136,6 +138,16 @@ typedef struct {
 
     bool toast_sideways;    /* the last frame's toast was drawn with the page, turned */
 
+    /* browsing: catalogs made by the downloader, and what was asked for */
+    char catalog_dir[PATH_MAX_LEN];
+    CatalogList catalogs;
+    List cat_list;
+    Catalog catalog;        /* the open one */
+    List work_list;
+    int work;               /* index of the work whose page is open */
+    Requests requests;      /* requests.txt */
+
+
 #ifdef RAVEN_PRO
 #include "app_fields.inc"
 #endif
@@ -155,6 +167,7 @@ static App app;
 
 static void present(App *a);
 
+#include "browse.inc"
 #ifdef RAVEN_PRO
 #include "app_screens.inc"
 #endif
@@ -339,6 +352,7 @@ static void describe_screen(const App *a, bool exact, char *out, size_t cap)
         if (a->settings.story_vertical) appendf(out, cap, ", vertical reading");
         break;
     default:
+        if (browse_describe_screen(a, exact, out, cap)) break;
 #ifdef RAVEN_PRO
         if (pro_describe_screen(a, exact, out, cap)) break;
 #endif
@@ -350,9 +364,7 @@ static void describe_screen(const App *a, bool exact, char *out, size_t cap)
     if (a->confirm == CONFIRM_STORY)
         appendf(out, cap, ", asking to remove the %s",
                 a->lib.count > 0 && a->lib.items[a->lib_list.sel].comic ? "comic" : "story");
-#ifdef RAVEN_PRO
-    pro_describe_confirm(a, out, cap);
-#endif
+    browse_describe_confirm(a, out, cap);
     if (toast) appendf(out, cap, ", toast \"%s\"", toast);
 }
 
@@ -400,9 +412,7 @@ static void configure_reader(App *a, bool hints)
 /* Is a page of text on screen? */
 static bool shows_text(const App *a)
 {
-#ifdef RAVEN_PRO
-    if (pro_shows_text(a)) return true;
-#endif
+    if (browse_shows_text(a)) return true;
     return a->screen == SCREEN_READER;
 }
 
@@ -410,23 +420,13 @@ static bool shows_text(const App *a)
  * tell a change of page by; 0 where there is no such kind. */
 static int other_page(const App *a)
 {
-#ifdef RAVEN_PRO
-    return pro_page(a);
-#else
-    (void)a;
-    return 0;
-#endif
+    return browse_page(a);
 }
 
 /* Is the page on screen one with such a line? */
 static bool has_hints(const App *a)
 {
-#ifdef RAVEN_PRO
-    return pro_has_hints(a);
-#else
-    (void)a;
-    return false;
-#endif
+    return browse_has_hints(a);
 }
 
 static bool apply_fonts(App *a)
@@ -471,9 +471,7 @@ static void chapter_lost(App *a)
         a->options_open = false;
         ui_toast("This chapter could not be opened", a->now, 2500);
     }
-#ifdef RAVEN_PRO
-    pro_page_lost(a);
-#endif
+    browse_page_lost(a);
 }
 
 /* Apply a change of text size or font to the open chapter. */
@@ -745,22 +743,18 @@ static void handle_confirm(App *a, const Input *in)
     a->confirm = CONFIRM_NONE;
     if (what == CONFIRM_STORY && a->lib.count > 0)
         remove_story(a, a->lib_list.sel);
-#ifdef RAVEN_PRO
     else
-        pro_confirmed(a, what);
-#endif
+        browse_confirmed(a, what);
     a->dirty = true;
 }
 
 static void handle_library(App *a, const Input *in)
 {
     if (list_input(&a->lib_list, in->pressed, in->repeat, LIB_ROWS)) a->dirty = true;
-#ifdef RAVEN_PRO
     if (in->pressed & BTN_SQUARE) {
         open_browse(a);
         return;
     }
-#endif
     if ((in->pressed & BTN_START) && a->lib.count > 0) {
         if (LOCKED(&a->lib.items[a->lib_list.sel]))
             ui_toast(PRO_LINE, a->now, 2500);
@@ -904,6 +898,7 @@ static void handle_input(App *a, const Input *in)
     case SCREEN_CHAPTERS: handle_chapters(a, in); break;
     case SCREEN_READER: handle_reader(a, in); break;
     default:
+        browse_handle_input(a, in);
 #ifdef RAVEN_PRO
         pro_handle_input(a, in);
 #endif
@@ -923,15 +918,11 @@ static void draw_library(App *a, Canvas *c)
 {
     static const Hint hints[] = {
         {GLYPH_CROSS, "Open"},
-#ifdef RAVEN_PRO
         {GLYPH_SQUARE, "Browse"},
-#endif
         {"START", "Remove"}, {GLYPH_TRIANGLE, "Theme"}, {"SELECT", "Options"}, {"HOME", "Quit"},
     };
     static const Hint empty_hints[] = {
-#ifdef RAVEN_PRO
         {GLYPH_SQUARE, "Browse"},
-#endif
         {GLYPH_TRIANGLE, "Theme"}, {"SELECT", "Options"}, {"HOME", "Quit"},
     };
     char buf[240], count[24];
@@ -1231,11 +1222,7 @@ static void draw_confirm(App *a, Canvas *c)
         first = "It is deleted from the Memory Stick, and your bookmark with it.";
         second = comic ? "Add it again on your computer to have it back." : "Download it again to have it back.";
     } else {
-#ifdef RAVEN_PRO
-        if (!pro_confirm_text(a, &title, &name, &first, &second)) return;
-#else
-        return;
-#endif
+        if (!browse_confirm_text(a, &title, &name, &first, &second)) return;
     }
 
     gfx_blend_rect(c, 0, 0, SCREEN_W, SCREEN_H, theme.scrim, 150);
@@ -1262,6 +1249,7 @@ static void draw(App *a, Canvas *c)
     case SCREEN_READER: draw_reader(a, c); break;
     default: break;
     }
+    browse_draw(a, c);
 #ifdef RAVEN_PRO
     pro_draw(a, c);
 #endif
@@ -1458,9 +1446,7 @@ int main(int argc, char **argv)
     a->screen = SCREEN_LOADING;
     present(a);
     load_library(a);
-#ifdef RAVEN_PRO
     load_requests(a);
-#endif
     a->screen = SCREEN_LIBRARY;
     a->dirty = true;
 
@@ -1525,6 +1511,7 @@ int main(int argc, char **argv)
 #else
     if (a->screen == SCREEN_CHAPTERS || a->screen == SCREEN_READER) book_close(&a->book);
 #endif
+    browse_shutdown(a);
     library_free(&a->lib);
     fonts_shutdown();
     SDL_DestroyTexture(a->texture);

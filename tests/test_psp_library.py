@@ -37,7 +37,7 @@ def convert(source, root, **more):
 
 
 def a_catalog(root, day="2026-12-10"):
-    """A catalog file in ``root``'s catalog folder, as the Pro version makes them."""
+    """A catalog file in ``root``'s catalog folder, as the downloader makes them."""
     path = root / CATALOG_FOLDER / "Works_in_Lighthouses.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("format: 1\nname: Works in Lighthouses\n"
@@ -98,7 +98,7 @@ def test_a_download_goes_straight_onto_the_psp(tmp_path):
     assert story.path == books / "The_Lighthouse_Letters" and not story.kept_back
     assert (story.path / "meta.txt").is_file() and (story.path / "ch02.txt").is_file()
 
-    catalog = a_catalog(books.parent)           # (what the Pro version put there)
+    catalog = a_catalog(books.parent)           # (what the downloader put there)
 
     assert not computer.exists()                    # nothing is kept on the computer
     shelf = survey(books, [computer])

@@ -25,14 +25,14 @@ The project has two halves that meet at a small, documented file format:
 
 | | | |
 | --- | --- | --- |
-| **Downloader** | Python, desktop | Give its window books that are on the computer (EPUB, Kindle, FictionBook, Word, plain text, Markdown, saved web pages), comics (CBZ files, folders of pictures) or AO3 links; it converts each one for the PSP (a story's formatting, work skins and all; a comic's pages scaled for the screen) and writes it onto the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead. Comics and catalogs are part of Raven Suite Pro. |
+| **Downloader** | Python, desktop | Give its window books that are on the computer (EPUB, Kindle, FictionBook, Word, plain text, Markdown, saved web pages), comics (CBZ files, folders of pictures) or AO3 links; it converts each one for the PSP (a story's formatting, work skins and all; a comic's pages scaled for the screen) and writes it onto the PSP. Give it a tag, a search or your bookmarks and it makes a catalog to choose from on the PSP instead. Comics are part of Raven Suite Pro. |
 | **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, nine themes and six reading fonts, bookmarks, removing what you have finished, vertical reading of everything (the PSP held sideways, like a book), comics side-by-side or at full width as well, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
 
-Comics and catalogs come with **[Raven Suite Pro](https://raven-suite.com/)**: Raven Suite
+Comics come with **[Raven Suite Pro](https://raven-suite.com/)**: Raven Suite
 installs the Pro version of PSP-Journal once Pro is on. This repository is
-PSP-Journal without them: books and AO3 stories, and a reader that lists a
-comic it finds on the Memory Stick and says what it comes with. The sections
-below about comics and about browsing describe the Pro version.
+PSP-Journal without them: books, AO3 stories and catalogs, and a reader that
+lists a comic it finds on the Memory Stick and says what it comes with. The
+sections below about comics describe the Pro version.
 
 ![The desktop downloader](docs/screenshots/downloader.png)
 
@@ -328,14 +328,8 @@ too old for modern websites), and the reader is an offline program by design.
 What it can do is show you a list that the downloader brought along, and
 remember what you picked.
 
-Catalogs come with **Raven Suite Pro**, the thank-you for people who
-support the project. A supporter enters their key once on the Pro page of
-Raven Suite (the app that installs PSP-Journal), which then installs the Pro
-version of PSP-Journal and keeps a small signed file for this computer,
-`%APPDATA%\Raven Suite\entitlement.json` (on Linux and macOS, see
-[above](#linux-and-macos)). The Pro version only reads that file and checks
-its signature: nothing is sent anywhere. Stories, and the stories asked for
-on the PSP, download as always in either version.
+Catalogs are free, in either version. (Until 2.2.0 they were part of Raven
+Suite Pro.)
 
 
 1. **Make a catalog.** Paste the link of a page that lists works: a tag
@@ -665,6 +659,10 @@ workflow writes to it with the `RELEASES_TOKEN` secret.
                                        ▲
                                   css, textnorm
 
+  a listing ─────► catalog ─────────────────────────────────────────► catalog/<listing>.txt
+  (a tag, a       its works' titles, tags, summaries
+  search ...)
+
                    library ◄──────────────────────────────────────── requests.txt
                    downloads what was asked for, as above
 
@@ -676,8 +674,8 @@ workflow writes to it with the `RELEASES_TOKEN` secret.
   (the names are modules of the pspjournal package)
 ```
 
-The Pro version has two more rows: a listing's pages become a catalog, and
-a comic's pictures its chapter files.
+The Pro version has one more row: a comic's pictures become its chapter
+files.
 
 The file formats in the middle are specified in
 [docs/FORMAT.md](docs/FORMAT.md). They are plain text with a handful of
@@ -853,7 +851,7 @@ Copyright (C) 2026 Mahir Hassan. PSP-Journal itself (the downloader, the reader,
 the artwork) is free software: you can share and change it under the GNU General Public License, version 3 or
 (at your option) any later version. See [LICENSE](LICENSE). The licence covers the code, not the Raven Suite name, the raven logo or the apps' names and icons: see [TRADEMARKS.md](TRADEMARKS.md). The fonts are other people's work and keep their own licences.
 
-The Pro version of PSP-Journal adds comics (manga, manhwa, manhua and webtoons) and catalogs.
+The Pro version of PSP-Journal adds comics (manga, manhwa, manhua and webtoons).
 Its code is not part of this repository and not under this licence. Changes sent to this
 repository may also be used in the Pro version.
 

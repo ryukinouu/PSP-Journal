@@ -1,0 +1,89 @@
+format: 1
+name: Bookmarks by harrow_reader
+source: https://archiveofourown.org/users/harrow_reader/bookmarks
+updated: 2026-12-03
+works: 2
+total: 2
+
+{work=4000000004}
+title: What the Fog Kept
+author: marrowlight
+fandom: Original Work, Folklore
+words: 61200
+chapters: 12/12
+kudos: 2045
+
+{h1}{center}What the Fog Kept
+
+{center}by marrowlight
+
+{center}{dim}{sm}Original Work  ·  61,200 words  ·  12 chapters  ·  Complete
+
+{hr}
+
+{h3}Summary
+
+{quote}Every seventh night the fog comes in with something in it.
+The log book says the last keeper left. The log book is lying.
+
+{h3}Details
+
+{b}Fandom: {/b}Original Work, Folklore
+
+{b}Rating: {/b}Mature
+
+{b}Warnings: {/b}Graphic Depictions Of Violence, Major Character Death
+
+{b}Category: {/b}F/F, Gen
+
+{b}Relationships: {/b}The Keeper/The Drowned Girl
+
+{b}Characters: {/b}The Keeper, The Drowned Girl
+
+{b}Tags: {/b}Lighthouses, Ghost Story, Horror, Unreliable Narrator
+
+{b}Language: {/b}English
+
+{b}Updated: {/b}2026-10-09
+
+{b}Kudos: {/b}2,045    {b}Bookmarks: {/b}519    {b}Comments: {/b}388    {b}Hits: {/b}40,117
+
+{work=4000000006}
+title: A Field Guide to Tides
+author: saltmarsh
+fandom: Original Work
+words: 4310
+chapters: 1/1
+kudos: 97
+
+{h1}{center}A Field Guide to Tides
+
+{center}by saltmarsh
+
+{center}{dim}{sm}Original Work  ·  4,310 words  ·  1 chapter  ·  Complete
+
+{hr}
+
+{h3}Summary
+
+{quote}A naturalist, a notebook, and six hours until the causeway floods.
+
+{h3}Details
+
+{b}Fandom: {/b}Original Work
+
+{b}Rating: {/b}General Audiences
+
+{b}Warnings: {/b}No Archive Warnings Apply
+
+{b}Category: {/b}Gen
+
+{b}Characters: {/b}Original Characters
+
+{b}Tags: {/b}Tide Pools, Quiet
+
+{b}Language: {/b}English
+
+{b}Updated: {/b}2026-08-03
+
+{b}Kudos: {/b}97    {b}Hits: {/b}803

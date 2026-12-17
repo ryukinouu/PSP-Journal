@@ -927,9 +927,7 @@ static void test_settings(void)
 
 /* ---- removing stories ---------------------------------------------------- */
 
-#ifdef RAVEN_PRO
 static void test_remove_catalog(const char *catalogs, const char *two, const char *top);
-#endif
 
 static void make_dir(const char *path)
 {
@@ -1065,11 +1063,7 @@ static void test_remove(void)
     CHECK(lib.count == 1 && strcmp(lib.items[0].dir, "Story_Two") == 0);
     library_free(&lib);
 
-#ifdef RAVEN_PRO
     test_remove_catalog(catalogs, two, top);
-#else
-    drop(catalogs, "Works_in_A.txt");
-#endif
 
     /* leave the build folder as it was */
     CHECK(library_delete_story(books, "Story_Two"));
@@ -1085,8 +1079,9 @@ static void test_remove(void)
     CHECK(!is_there(tmp_dir, "remove_test"));
 }
 
+#include "test_catalog.inc"  /* catalogs, requests */
 #ifdef RAVEN_PRO
-#include "test_pro.inc"      /* the Pro version's: catalogs, requests, comics, the shelf */
+#include "test_pro.inc"      /* the Pro version's: comics, the shelf */
 #endif
 
 int main(int argc, char **argv)
@@ -1107,6 +1102,8 @@ int main(int argc, char **argv)
     test_lines();
     test_settings();
     test_remove();
+    test_catalog();
+    test_requests();
 #ifdef RAVEN_PRO
     test_pro();
 #endif

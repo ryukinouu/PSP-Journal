@@ -50,11 +50,10 @@ SAMPLE_STORY = TESTS / "sample_story"
 # the Pro version's tours and samples, where they are in the tree
 PRO_TESTS = ROOT / "pro" / "psp_reader" / "tests"
 PRO = PRO_TESTS.is_dir() and os.environ.get("RAVEN_BASE") != "1"
-TOURS = PRO_TESTS if PRO else TESTS
-SAMPLE_CATALOGS = PRO_TESTS / "sample_catalog"
-TOUR = TOURS / "autotest.txt"
-EXPECTED = TOURS / "autotest.expected"
-EXPECTED_REQUESTS = PRO_TESTS / "requests.expected"
+SAMPLE_CATALOGS = TESTS / "sample_catalog"
+TOUR = TESTS / "autotest.txt"
+EXPECTED = TESTS / "autotest.expected"
+EXPECTED_REQUESTS = TESTS / "requests.expected"
 COMICS_TOUR = PRO_TESTS / "autotest_comics.txt"
 COMICS_EXPECTED = PRO_TESTS / "autotest_comics.expected"
 SAMPLE_COMICS = {"Paper_Lanterns": PRO_TESTS / "sample_comic", "Night_Tide": PRO_TESTS / "sample_webtoon"}
@@ -130,8 +129,8 @@ def install(app_dir: Path, eboot: Path, story: Path, script: Path, fresh: bool, 
         # the tour of the comic view: the two sample comics beside the story
         for name, source in SAMPLE_COMICS.items():
             shutil.copytree(source, app_dir / "comics" / name)
-    elif fresh and PRO:
-        # the Pro version's standard tour also browses the sample catalogs
+    elif fresh:
+        # the standard tour also browses the sample catalogs
         catalogs = app_dir / CATALOG_FOLDER
         catalogs.mkdir(exist_ok=True)
         for item in sorted(SAMPLE_CATALOGS.glob("*.txt")):
@@ -269,17 +268,16 @@ def main() -> int:
         else:
             ok = False
         left = sorted(p.name for p in (app_dir / "books").iterdir())
-        if PRO:
-            # a scripted run keeps the stories it asked for apart from the real requests.txt
-            if compare("requests differ from tests/requests.expected",
-                       lines_of(app_dir / "shots" / "requests.txt"), lines_of(EXPECTED_REQUESTS)):
-                print("--- the requests file as expected")
-            else:
-                ok = False
-            left += sorted(p.name for p in (app_dir / CATALOG_FOLDER).iterdir())
-        # the tour ends by removing the story (the Pro version's, a catalog too): what
-        # was removed must be gone from the memory stick, and nothing else
-        if left == (["Bookmarks_by_harrow_reader.txt"] if PRO else []):
+        # a scripted run keeps the stories it asked for apart from the real requests.txt
+        if compare("requests differ from tests/requests.expected",
+                   lines_of(app_dir / "shots" / "requests.txt"), lines_of(EXPECTED_REQUESTS)):
+            print("--- the requests file as expected")
+        else:
+            ok = False
+        left += sorted(p.name for p in (app_dir / CATALOG_FOLDER).iterdir())
+        # the tour ends by removing the story and a catalog: what was
+        # removed must be gone from the memory stick, and nothing else
+        if left == ["Bookmarks_by_harrow_reader.txt"]:
             print("--- what the tour removed is gone from the memory stick, and nothing else")
         else:
             print(f"--- after the tour removed the story, the memory stick holds: {left}")

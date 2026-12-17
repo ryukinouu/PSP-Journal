@@ -9,11 +9,11 @@ kept on the computer, unless the memory stick cannot be written to.
 A book (EPUB, Kindle, FictionBook, Word, plain text, Markdown, a web page) is
 read by :mod:`pspjournal.ebook` and becomes a story folder like any other.
 
-Two more kinds of job are the Pro version's (:mod:`pspjournal.edition`): a
-link to a page that lists works makes a catalog to browse on the PSP, and a
-comic (a CBZ file, or a folder of pictures) goes into ``comics/`` beside the
-books.  Such a job is handed to the Pro version where that is what runs, and
-is answered with a line about it where it is not.
+A link to a page that lists works (a tag, a search, bookmarks) makes a catalog
+to browse on the PSP (:mod:`pspjournal.catalog`).  A comic (a CBZ file, or a
+folder of pictures) is the Pro version's (:mod:`pspjournal.edition`): it goes
+into ``comics/`` beside the books where that is what runs, and is answered
+with a line about it where it is not.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable, Optional, Union
 
 from . import edition
-from .ao3 import AO3_HOST, AO3Error, Work, extract_work_id, parse_work
+from .ao3 import AO3Error, Work, extract_work_id, parse_work
 from .bundle import BundleOptions, BundleResult, write_bundle
 from .ebook import kind_of, read_book
 from .fetch import Fetcher
@@ -35,8 +35,14 @@ StatusCallback = Callable[[str], None]
 
 
 class ProRequiredError(AO3Error):
-    """A catalog or a comic was asked for, and it is not this program's to make:
+    """A comic was asked for, and it is not this program's to make:
     it is not the Pro version, or Raven Suite Pro is not on for this computer."""
+
+
+def _catalog():
+    """Catalogs (:mod:`pspjournal.catalog`, which needs this module first)."""
+    from . import catalog
+    return catalog
 
 
 def _pro(what: str):
@@ -48,7 +54,7 @@ def _pro(what: str):
 
 @dataclass
 class CatalogResult:
-    """What the Pro version's catalog job gives."""
+    """What a catalog job gives."""
     path: Path
     name: str
     works: int
@@ -81,8 +87,8 @@ class ComicResult:
 @dataclass
 class Job:
     """One thing that was asked for: an AO3 work, or a file: a saved HTML page,
-    or a book.  In the Pro version also a listing to make a catalog of, and a
-    comic (for which ``file`` may be a folder of pictures)."""
+    or a book; a listing to make a catalog of; and in the Pro version a comic
+    (for which ``file`` may be a folder of pictures)."""
     label: str
     work_id: Optional[str] = None
     file: Optional[Path] = None
@@ -99,7 +105,7 @@ def parse_inputs(text: str) -> list[Job]:
         if not token:
             continue
         work_id = extract_work_id(token)
-        listing = edition.pro().listing_url(token) if edition.PRO and not work_id else None
+        listing = _catalog().listing_url(token) if not work_id else None
         if work_id:
             if work_id not in seen:
                 seen.add(work_id)
@@ -107,17 +113,11 @@ def parse_inputs(text: str) -> list[Job]:
         elif listing:
             if listing not in seen:
                 seen.add(listing)
-                jobs.append(Job(label="catalog of " + edition.pro().describe_listing(listing),
+                jobs.append(Job(label="catalog of " + _catalog().describe_listing(listing),
                                 listing=listing))
-        elif edition.PRO:
+        else:
             jobs.append(Job(label=token, error="Not an AO3 link to a work, or to a page that "
                                                "lists works (a tag, a search, bookmarks...)."))
-        elif AO3_HOST in token.lower():
-            # a tag, a search, bookmarks: what the Pro version makes a catalog of
-            jobs.append(Job(label=token, error="Not an AO3 link to a work. " + edition.comes_with_pro(
-                "Catalogs of the pages that list works")))
-        else:
-            jobs.append(Job(label=token, error="Not an AO3 link to a work."))
     return jobs
 
 
@@ -129,9 +129,9 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
             still_there: Optional[Callable[[], bool]] = None,
             comic_options: object = None,
             ) -> Union[BundleResult, CatalogResult, ComicResult]:
-    """Download (or read) one work and write its story folder - or, in the
-    Pro version, read up to ``pages`` pages of a listing and write a catalog,
-    or convert a comic as ``comic_options`` say.
+    """Download (or read) one work and write its story folder - or read up
+    to ``pages`` pages of a listing and write a catalog, or, in the Pro
+    version, convert a comic as ``comic_options`` say.
 
     A story folder goes into ``out_root``: the PSP's books folder.  A catalog
     goes into ``catalog/`` under ``catalog_root`` (under ``out_root`` if that
@@ -148,8 +148,8 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
     kept on the computer instead: what it was made from is there already.
 
     Raises :class:`pspjournal.ao3.AO3Error` with a message fit to show:
-    :class:`ProRequiredError` for a catalog or a comic that this program does
-    not make, before anything is fetched or converted.
+    :class:`ProRequiredError` for a comic that this program does not make,
+    before anything is converted.
     """
     say = on_status or (lambda msg: None)
     if job.error:
@@ -160,7 +160,7 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
         return _kept(write, catalog_root, fallback_root, still_there)
 
     if job.listing is not None:
-        return _pro("Catalogs").run_listing(job.listing, fetcher, pages, options, say, on_progress, keep)
+        return _catalog().run_listing(job.listing, fetcher, pages, options, say, on_progress, keep)
 
     work: Work
     if job.file is not None:
@@ -178,13 +178,10 @@ def run_job(job: Job, out_root: Path, options: BundleOptions, fetcher: Optional[
                 html = job.file.read_bytes()
             except OSError as exc:
                 raise AO3Error(f"Could not read {job.file.name}: {exc.strerror or exc}") from exc
-            if edition.PRO:
-                # a listing page saved from the browser makes a catalog, one page long
-                catalog = edition.pro().run_saved_listing(html, options, say, keep)
-                if catalog is not None:
-                    return catalog
-            elif b"blurb" in html and b'id="workskin"' not in html and _from_ao3(html):
-                _pro("Catalogs")                # a page of AO3's that lists works and is none
+            # a listing page saved from the browser makes a catalog, one page long
+            catalog = _catalog().run_saved_listing(html, options, say, keep)
+            if catalog is not None:
+                return catalog
             if _from_ao3(html):
                 work = parse_work(html, "")     # (a page of AO3's that is no story says why)
             else:

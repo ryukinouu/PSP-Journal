@@ -65,7 +65,7 @@ jobs:
         run: pyinstaller --noconfirm psp_journal.spec
       # the packaged program has to open its window (--self-test), convert a
       # story and four books (an EPUB, a text file, a Kindle book, a Word
-      # document), say of a catalog and a comic that they come with Raven Suite
+      # document), make a catalog, say of a comic that it comes with Raven Suite
       # Pro, and write to a memory stick (a folder here) unaided
       - name: Try the packaged program
         shell: bash
@@ -79,17 +79,11 @@ jobs:
           test -f converted/A_Winter_Abroad/ch02.txt
           test -f converted/The_Short_Evening/ch02.txt
           test -f converted/The_Evening_Draft/ch02.txt
-          # Catalogs come with Raven Suite Pro: a page that lists works has to be answered
-          # with the message that says so, and nothing made.
-          if dist/PSP-Journal.exe tests/fixtures/listing_tag.html -o converted > pro.log 2>&1; then
-            cat pro.log >> try.log
-            echo "a page that lists works was not refused" >> try.log
-            exit 1
-          fi
-          cat pro.log >> try.log
-          grep -q "Raven Suite Pro" pro.log
-          test ! -e converted/catalog/Works_in_Lighthouses.txt
-          # ... and so are manga and webtoons
+          # a page that lists works makes a catalog
+          dist/PSP-Journal.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          test -f converted/catalog/Works_in_Lighthouses.txt
+          # manga and webtoons come with Raven Suite Pro: a comic has to be refused,
+          # with the message that says why, and nothing made
           if dist/PSP-Journal.exe tests/fixtures/comic.cbz -o converted > pro.log 2>&1; then
             cat pro.log >> try.log
             echo "a comic was not refused" >> try.log
@@ -198,15 +192,11 @@ jobs:
           test -f converted/A_Winter_Abroad/ch02.txt
           test -f converted/The_Short_Evening/ch02.txt
           test -f converted/The_Evening_Draft/ch02.txt
-          if "$exe" tests/fixtures/listing_tag.html -o converted > pro.log 2>&1; then
-            cat pro.log >> try.log
-            echo "a page that lists works was not refused" >> try.log
-            exit 1
-          fi
-          cat pro.log >> try.log
-          grep -q "Raven Suite Pro" pro.log
-          test ! -e converted/catalog/Works_in_Lighthouses.txt
-          # ... and so are manga and webtoons
+          # a page that lists works makes a catalog
+          "$exe" tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          test -f converted/catalog/Works_in_Lighthouses.txt
+          # manga and webtoons come with Raven Suite Pro: a comic has to be refused,
+          # with the message that says why, and nothing made
           if "$exe" tests/fixtures/comic.cbz -o converted > pro.log 2>&1; then
             cat pro.log >> try.log
             echo "a comic was not refused" >> try.log
@@ -285,15 +275,11 @@ jobs:
           test -f converted/A_Winter_Abroad/ch02.txt
           test -f converted/The_Short_Evening/ch02.txt
           test -f converted/The_Evening_Draft/ch02.txt
-          if "$app" tests/fixtures/listing_tag.html -o converted > pro.log 2>&1; then
-            cat pro.log >> try.log
-            echo "a page that lists works was not refused" >> try.log
-            exit 1
-          fi
-          cat pro.log >> try.log
-          grep -q "Raven Suite Pro" pro.log
-          test ! -e converted/catalog/Works_in_Lighthouses.txt
-          # ... and so are manga and webtoons
+          # a page that lists works makes a catalog
+          "$app" tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          test -f converted/catalog/Works_in_Lighthouses.txt
+          # manga and webtoons come with Raven Suite Pro: a comic has to be refused,
+          # with the message that says why, and nothing made
           if "$app" tests/fixtures/comic.cbz -o converted > pro.log 2>&1; then
             cat pro.log >> try.log
             echo "a comic was not refused" >> try.log

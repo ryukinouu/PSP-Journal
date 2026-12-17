@@ -9,7 +9,7 @@ from conftest import FIXTURES
 from pspjournal import __version__, edition, library
 from pspjournal.ao3 import AO3Error
 from pspjournal.bundle import BundleOptions
-from pspjournal.pipeline import Job, ProRequiredError, parse_inputs, run_job
+from pspjournal.pipeline import CatalogResult, Job, ProRequiredError, parse_inputs, run_job
 
 
 @pytest.fixture(autouse=True)
@@ -18,30 +18,18 @@ def this_version(monkeypatch):
     monkeypatch.setattr(edition, "PRO", False)
 
 
-class NoNetwork:
-    def __getattr__(self, name):
-        raise AssertionError("nothing may be fetched for a catalog that is not made")
-
-
-def test_a_page_that_lists_works_is_the_pro_versions(tmp_path):
+def test_a_page_that_lists_works_makes_a_catalog_in_this_version_too(tmp_path):
     job, = parse_inputs("https://archiveofourown.org/tags/Fluff/works")
-    assert job.listing is None and job.work_id is None
-    assert "Catalogs" in job.error and "come with Raven Suite Pro" in job.error and edition.HOW in job.error
-    with pytest.raises(AO3Error, match="Raven Suite Pro"):
-        run_job(job, tmp_path, BundleOptions(), fetcher=NoNetwork())
-    # (a job that names a listing all the same is answered before anything is fetched)
-    with pytest.raises(ProRequiredError, match="Catalogs come with Raven Suite Pro"):
-        run_job(Job("catalog", listing="https://archiveofourown.org/tags/Fluff/works"), tmp_path,
-                BundleOptions(), fetcher=NoNetwork())
-    # a saved page that lists works is no story, and says what makes a catalog of it
+    assert job.listing is not None and job.error is None
+    # a saved page that lists works makes one too, a page long
     for name in ("listing_bookmarks.html", "listing_tag.html"):
-        with pytest.raises(ProRequiredError, match="Catalogs come with Raven Suite Pro"):
-            run_job(Job("file", file=FIXTURES / name), tmp_path, BundleOptions())
+        catalog = run_job(Job("file", file=FIXTURES / name), tmp_path, BundleOptions())
+        assert isinstance(catalog, CatalogResult) and catalog.works > 0
+    assert len(list((tmp_path / library.CATALOG_FOLDER).iterdir())) == 2
     # (a saved story, and what AO3 shows in place of one, are read as before)
     assert run_job(Job("file", file=FIXTURES / "site_oneshot.html"), tmp_path, BundleOptions()).chapters == 1
     with pytest.raises(AO3Error, match="adult"):
         run_job(Job("file", file=FIXTURES / "adult_interstitial.html"), tmp_path, BundleOptions())
-    assert not (tmp_path / library.CATALOG_FOLDER).exists()
 
 
 def test_a_comic_is_the_pro_versions_and_nothing_is_made(tmp_path):
@@ -79,4 +67,4 @@ def test_the_two_versions_of_the_reader_are_told_apart(tmp_path):
 
 def test_the_version_says_which_it_is():
     assert edition.VERSION in (__version__, __version__ + " Pro")
-    assert edition.comes_with_pro("Catalogs") == "Catalogs come with Raven Suite Pro. " + edition.HOW
+    assert edition.comes_with_pro("Comics") == "Comics come with Raven Suite Pro. " + edition.HOW

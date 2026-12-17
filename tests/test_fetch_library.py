@@ -91,9 +91,9 @@ def test_parse_inputs(monkeypatch):
         banana
     """)
     assert [j.work_id for j in jobs] == ["111", "222", None, None]
-    # a series is a page that lists works: the Pro version makes a catalog of it
-    assert jobs[2].listing is None and "come with Raven Suite Pro" in jobs[2].error
-    assert jobs[3].error == "Not an AO3 link to a work."
+    # a series is a page that lists works: it makes a catalog
+    assert jobs[2].listing is not None and jobs[2].error is None
+    assert jobs[3].error.startswith("Not an AO3 link to a work")
 
 
 def test_run_job_from_a_saved_file(tmp_path):

@@ -125,6 +125,103 @@ tap circle
 wait 20
 shot 18_library_with_progress
 
+# Browse: the catalogs of works that are not on the PSP
+tap square
+wait 20
+shot 19_browse
+tap down
+tap cross
+wait 20
+shot 20_catalog
+
+# ask for the second work from the list
+tap down
+tap square
+wait 10
+shot 21_requested_in_list
+wait 100
+
+# its page: summary and tags, in the reading view
+tap cross
+wait 20
+shot 22_work_page
+tap r
+wait 30
+shot 23_work_page_two
+
+# on to the next work, and ask for that one from its page
+tap right
+wait 20
+shot 24_next_work
+tap cross
+wait 10
+shot 25_requested_on_page
+wait 100
+
+# back to the first one, which is the sample story: it is on the PSP already
+tap left
+tap left
+wait 20
+shot 26_work_on_psp
+tap left
+wait 10
+shot 27_first_work
+wait 100
+
+# vertical reading: SELECT, down to Stories, right.  A page of text is then
+# laid out for the PSP held sideways, its left end down.  The screenshots
+# show the picture as the screen has it, turned a quarter.  Held so, Left is
+# the arrow that points down and Right the one that points up, L is the lower
+# shoulder button, and Down and Up point to the next work and the one before.
+tap select
+tap down
+tap down
+tap down
+tap right
+tap select
+wait 20
+shot 27a_work_vertical
+tap down
+wait 20
+shot 27b_vertical_next_work
+tap left
+wait 30
+shot 27c_vertical_a_line_down
+tap l
+wait 30
+shot 27d_vertical_next_page
+tap up
+wait 20
+shot 27e_vertical_work_before
+# ... and the usual way again
+tap select
+tap down
+tap down
+tap down
+tap left
+tap select
+wait 20
+shot 27f_work_horizontal
+
+# the list shows what was asked for; take one request back
+tap circle
+wait 20
+shot 28_catalog_with_requests
+tap down
+tap down
+tap square
+wait 10
+shot 29_request_removed
+wait 100
+
+# back out
+tap circle
+wait 20
+shot 30_browse_with_request
+tap circle
+wait 20
+shot 31_library_again
+
 # the pink theme: the library, the chapter list and a page
 tap triangle
 tap triangle
@@ -306,6 +403,20 @@ shot 35_remove_story
 tap circle
 wait 10
 shot 36_story_kept
+
+# Browse: remove the catalog that was open.  What was asked for from it stays
+# asked for (tests/requests.expected)
+tap square
+wait 20
+tap start
+wait 10
+shot 37_remove_catalog
+tap cross
+wait 10
+shot 38_catalog_removed
+wait 100
+tap circle
+wait 20
 
 # and now the story, for good: files, bookmark and folder
 tap start

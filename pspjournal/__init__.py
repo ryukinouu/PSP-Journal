@@ -18,7 +18,7 @@ into a small folder of text files that the PSP homebrew reader in
     word.py      Word documents (.docx)
     plaintext.py plain text and Markdown
     pipeline.py  from a pasted link or a file to a story folder
-    edition.py   which version this is: this one, or the Pro version (comics, catalogs)
+    edition.py   which version this is: this one, or the Pro version (comics)
     library.py   the local library, copying to a memory stick, the PSP's requests
     gui.py       the desktop application
     display.py   the display the window opens on (Linux: X11, or XWayland)
@@ -26,7 +26,7 @@ into a small folder of text files that the PSP homebrew reader in
     console.py   terminal output for the packaged (windowed) program
 """
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 
 # Version of the on-disk story format (docs/FORMAT.md).  The PSP reader
 # refuses bundles with a newer major format than it understands.

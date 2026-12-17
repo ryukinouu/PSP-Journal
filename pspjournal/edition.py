@@ -2,8 +2,7 @@
 
 The Pro version is this program with one more package beside it,
 ``pspjournal_pro`` (``pro/`` in its own tree; it is not part of this
-repository).  It makes catalogs to browse on the PSP and converts comics:
-manga, manhwa, manhua and webtoons.  Where that package is, the pipeline, the
+repository).  It converts comics: manga, manhwa, manhua and webtoons.  Where that package is, the pipeline, the
 window and the command line hand such work to it.  Where it is not, they say
 in a line what it comes with.
 
@@ -26,7 +25,7 @@ __all__ = ["PRO", "VERSION", "HOW", "PRO_LINE", "comes_with_pro", "pro"]
 _PACKAGE = "pspjournal_pro"
 
 HOW = "Raven Suite installs the Pro version of PSP-Journal once Pro is on."
-PRO_LINE = "Catalogs, manga and webtoons come with Raven Suite Pro."
+PRO_LINE = "Manga and webtoons come with Raven Suite Pro."
 
 
 def _is_there() -> bool:

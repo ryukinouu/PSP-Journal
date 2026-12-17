@@ -23,8 +23,10 @@ without copy protection (.mobi, .azw3), a FictionBook (.fb2), a Word document
 
     python psp_journal.py --requests
 
-The Pro version also converts comics and makes catalogs of the pages that
-list works (pspjournal/edition.py).
+A link to a page that lists works (a tag, a search, bookmarks) makes a
+catalog to browse on the PSP, of as many of its pages as --pages says.
+
+The Pro version also converts comics (pspjournal/edition.py).
 
 With -o the story folders are written to a folder on the computer instead
 (and, with --send-to as well, copied to the PSP from there).
@@ -41,6 +43,7 @@ import sys
 from pathlib import Path
 
 from pspjournal import edition
+from pspjournal.catalog import DEFAULT_PAGES, MAX_PAGES
 from pspjournal.console import borrow_console
 
 
@@ -98,8 +101,9 @@ def _cli(args: argparse.Namespace) -> int:
 
     fetcher = Fetcher(user_agent=args.user_agent or DEFAULT_USER_AGENT, on_status=status)
     options = BundleOptions(include_notes=not args.no_notes, ascii_punctuation=args.ascii)
-    # what the Pro version's jobs go by: --reading and --pages
-    more = edition.pro("cli").job_options(args) if edition.PRO else {}
+    # what the jobs go by: --pages, and the Pro version's --reading
+    more = {"pages": max(1, min(args.pages, MAX_PAGES)),
+            **(edition.pro("cli").job_options(args) if edition.PRO else {})}
 
     failures = 0
     for job in jobs:
@@ -145,6 +149,12 @@ def _cli(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+# What the help says after the options.
+USAGE = ("A link to a page that lists works makes a catalog for the reader's Browse screen, of as "
+         "many of its pages as --pages says, and --requests fetches the stories that were asked "
+         "for there.")
+
+
 def main(argv: list[str] | None = None) -> int:
     borrow_console()
     if argv is None and sys.platform == "darwin":
@@ -154,13 +164,14 @@ def main(argv: list[str] | None = None) -> int:
         description=("Put ebooks" + (", comics (manga, manhwa, manhua, webtoons)" if edition.PRO else "")
                      + " and AO3 fanfiction on a PSP, in its reader's format. With no links or files, "
                      "opens the desktop app." + ("" if edition.PRO else " " + edition.PRO_LINE)),
-        epilog=edition.pro("cli").USAGE if edition.PRO else None)
+        epilog=USAGE + (" " + edition.pro("cli").USAGE if edition.PRO else ""))
     parser.add_argument("links", nargs="*",
                         help="AO3 work links / ids, .html files saved from AO3, or books: EPUB, Kindle "
-                             "(.mobi, .azw3), FictionBook (.fb2), Word (.docx), text, Markdown, web pages"
-                             + ("; links to pages that list works (a tag, a search, bookmarks: these "
-                                "make a catalog to browse on the PSP); or comics: CBZ files, or a "
-                                "folder of pictures or of chapters" if edition.PRO else ""))
+                             "(.mobi, .azw3), FictionBook (.fb2), Word (.docx), text, Markdown, web pages; "
+                             "links to pages that list works (a tag, a search, bookmarks: these make a "
+                             "catalog to browse on the PSP)"
+                             + ("; or comics: CBZ files, or a folder of pictures or of chapters"
+                                if edition.PRO else ""))
     parser.add_argument("--version", action="version", version="PSP-Journal " + edition.VERSION)
     parser.add_argument("-o", "--output", metavar="DIR",
                         help="write the story folders to this folder on the computer, not to the PSP")
@@ -173,11 +184,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--send-to", metavar="DIR",
                         help="the PSP's memory stick (or PPSSPP's memstick folder) to write to; "
                              "without it, the PSP that is connected is used")
+    parser.add_argument("--pages", type=int, default=DEFAULT_PAGES, metavar="N",
+                        help="how many pages of a listing a catalog takes, twenty works to a page "
+                             "and one request each (default: %(default)s, at most 25)")
     if edition.PRO:
         edition.pro("cli").add_arguments(parser)
     parser.add_argument("--requests", action="store_true",
-                        help="download the stories that were asked for on the PSP (in the Browse "
-                             "screen of the Pro version's reader), onto the PSP")
+                        help="download the stories that were asked for on the PSP (in the reader's "
+                             "Browse screen), onto the PSP")
     parser.add_argument("--user-agent", help="override the User-Agent sent to AO3")
     # opens the app and closes it again (the Pro version converts a comic drawn
     # on the spot first): the check CI makes on the packaged program

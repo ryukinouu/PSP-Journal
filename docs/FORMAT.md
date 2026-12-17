@@ -18,18 +18,19 @@ PSP/GAME/PSPJournal/
 │       ├── ch02.txt
 │       ├── …
 │       └── save.dat       written by the reader: your place in the story
+├── catalog/               works to browse, one file per listing   downloader → reader
+│   └── Works_in_Lighthouses.txt
 └── requests.txt           the works asked for while browsing      reader → downloader
 ```
 
-The Pro version keeps two more folders there, `comics/` and `catalog/`, in
-formats of its own. This version lists what is in them, and removes it when
-asked to: a comic is a folder with a `meta.txt` like a story's, whose
-`kind:` line says `comic`; a catalog is a text file that begins with
-`key: value` lines (`name`, `works`, `total`, `updated`, `source`).
+The Pro version keeps one more folder there, `comics/`, in a format of its
+own. This version lists what is in it, and removes it when asked to: a
+comic is a folder with a `meta.txt` like a story's, whose `kind:` line says
+`comic`.
 
 - [Story folders](#story-folders): [meta.txt](#metatxt), [chapter files](#chapter-files),
   [characters](#characters), [save.dat](#savedat)
-- [requests.txt](#requeststxt)
+- [Catalogs](#catalogs), [requests.txt](#requeststxt)
 
 ## Story folders
 
@@ -208,9 +209,74 @@ and finds the line containing that byte.
 
 A file that is the wrong size or fails the checksum is ignored.
 
+## Catalogs
+
+A catalog is what one AO3 listing (a tag, a search, someone's bookmarks, a
+series, an author's works) said about its works: enough to choose from on
+the PSP, without any of the stories themselves. It is a single text file in
+`catalog/`, named after the listing like a story folder is named after its
+title, and costs one to two kilobytes per work.
+
+```
+format: 1
+name: Works in Lighthouses
+source: https://archiveofourown.org/tags/Lighthouses/works
+updated: 2026-12-03
+works: 2
+total: 47
+
+{work=4000000001}
+title: The Keeper of Harrow Point
+author: PSP-Journal sample
+fandom: Original Work
+words: 1018
+chapters: 3/3
+kudos: 128
+
+{h1}{center}The Keeper of Harrow Point
+
+{center}by PSP-Journal sample
+
+{hr}
+
+{h3}Summary
+
+{quote}A new keeper, an old lamp, and a signal nobody has sent in forty years.
+
+{b}Tags: {/b}Lighthouses, Slow Burn
+
+{work=4000000002}
+title: Salt and Signal Fires
+…
+```
+
+* The file starts with `key: value` lines about the catalog. `name` is what
+  the reader lists it as (without one, the file name is used). `works` is
+  the number of works in the file and `total` the number in the whole
+  listing on AO3, which is larger when only its first pages were read.
+  `source` is the listing's address; the downloader uses it to replace the
+  file when the listing is read again. A catalog made from pages saved in a
+  browser has none: there, each page imported adds its works to the file of
+  that name.
+* A work starts at a line that is exactly `{work=N}`, where `N` is AO3's
+  number for the work.
+* The `key: value` lines that follow, up to the first blank line, are what
+  the reader shows in its list: `title`, `author`, `fandom`, `words`,
+  `chapters` (as AO3 writes it: `3/3`, `7/?`) and `kudos`. All are optional
+  and unknown keys are ignored.
+* Everything from there to the next `{work=N}` line, or the end of the file,
+  is the work's **page**: text in the [chapter markup](#chapter-files), with
+  the summary, the tags and the numbers. No line of a page can be mistaken
+  for the start of a work, because a brace in text is written `{{`.
+
+The reader reads a catalog once to build its list, remembering for each work
+where its page starts and ends, and then shows a page with the same code
+that shows a chapter, pointed at that range of bytes. It reads at most 100
+catalogs of at most 2,000 works each.
+
 ## requests.txt
 
-Written by the Pro version of the reader, next to `books/`. One line for each
+Written by the reader, next to `books/`. One line for each
 work its owner asked for in a catalog:
 
 ```

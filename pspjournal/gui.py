@@ -1,6 +1,6 @@
 """The desktop application: add books, or paste AO3 links, and they are on
-the PSP.  The Pro version (pspjournal/edition.py) adds comics, and catalogs
-of the pages that list works.
+the PSP, and links to pages that list works make catalogs to browse there.
+The Pro version (pspjournal/edition.py) adds comics.
 
 The library is on the PSP and nowhere else: what is added is written straight
 onto its memory stick, and this window lists and removes what is there.
@@ -60,6 +60,7 @@ from .library import (CatalogInfo, ReaderDownloadError, Request, Shelf, Story, d
                       version_tuple)
 from .paths import (CHECKOUT, FROZEN, ICON, computer_libraries, default_library, downloads_root,
                     settings_dir)
+from .catalog import DEFAULT_PAGES, WORKS_PER_PAGE
 from .pipeline import CatalogResult, ComicResult, Job, ProRequiredError, parse_inputs, run_job
 
 APP_NAME = "PSP-Journal"
@@ -379,6 +380,15 @@ def _comic_lines(comic: Story) -> list[str]:
     return [("by " + comic.author) if comic.author else "Comic", "  ·  ".join(bits)]
 
 
+# How much of a listing a catalog takes: AO3 shows twenty works to a page,
+# and every page is one request.
+CATALOG_PAGES = (1, 2, 5, 10, 25)
+
+
+def _pages_label(pages: int) -> str:
+    return f"{pages * WORKS_PER_PAGE} works"
+
+
 def _catalog_lines(info: CatalogInfo) -> list[str]:
     works = f"{info.works:,} work{'s' if info.works != 1 else ''}"
     if info.total > info.works:
@@ -622,11 +632,12 @@ class App(ctk.CTk):
                                       "ascii_punctuation", 1)
         self.opt_adult = self._switch(options, "Allow adult-rated works (I confirm I want to view them)",
                                       "allow_adult", 2)
+        self._catalog_size(options, look, row=3)
         if edition.PRO:
-            edition.pro("window").add_options(self, options, look, row=3)
+            edition.pro("window").add_options(self, options, look, row=4)
         else:
             ctk.CTkLabel(options, text=edition.PRO_LINE, text_color=TEXT3, anchor="w",
-                         font=look.text(12), height=30).grid(row=3, column=0, columnspan=2, sticky="ew")
+                         font=look.text(12), height=30).grid(row=4, column=0, columnspan=2, sticky="ew")
 
         look.section(column, "Activity").grid(row=2, column=0, sticky="ew", padx=4, pady=(20, 8))
         activity = look.surface(column)
@@ -921,6 +932,25 @@ class App(ctk.CTk):
             self._run(lambda: self._remove_worker(story.title, lambda: delete_story(story.path),
                                                   "the PSP" if on_psp else "this computer"))
 
+    def _catalog_size(self, options, look, row: int) -> None:
+        """How much of a listing a catalog takes: a link to a tag, a search or
+        bookmarks makes one."""
+        def set_size(choice: str) -> None:
+            for pages in CATALOG_PAGES:
+                if _pages_label(pages) == choice:
+                    self.settings["catalog_pages"] = pages
+
+        size = ctk.CTkFrame(options, fg_color="transparent")
+        size.grid(row=row, column=0, columnspan=2, sticky="ew")
+        size.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(size, text="A catalog takes a listing's first", text_color=TEXT, anchor="w",
+                     font=look.text(13), height=30).grid(row=0, column=0, sticky="ew")
+        pages = int(self.settings["catalog_pages"] or DEFAULT_PAGES)
+        self.catalog_size = look.menu(size, [_pages_label(n) for n in CATALOG_PAGES],
+                                      set_size, width=112, height=26)
+        self.catalog_size.set(_pages_label(pages if pages in CATALOG_PAGES else DEFAULT_PAGES))
+        self.catalog_size.grid(row=0, column=1, sticky="e")
+
     def remove_catalog(self, info: CatalogInfo, on_psp: bool) -> None:
         if self._busy():
             return
@@ -1152,6 +1182,7 @@ class App(ctk.CTk):
                 on_progress=lambda i, n: put(("progress", (index + i / max(n, 1)) / total)),
                 catalog_root=books.parent, fallback_root=self.computer_dir,
                 still_there=lambda: psp_connected(books),
+                pages=int(self.settings["catalog_pages"] or DEFAULT_PAGES),
                 # (what the Pro version's jobs go by: its choices in this window)
                 **(edition.pro("window").job_options(self.settings) if edition.PRO else {}))
         except CancelledError:

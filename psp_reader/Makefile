@@ -12,7 +12,7 @@
 TARGET = PSPJournal
 
 OBJS = src/main.o src/platform.o src/gfx.o src/fonts.o src/markup.o \
-       src/stream.o src/layout.o src/library.o src/save.o \
+       src/stream.o src/layout.o src/library.o src/save.o src/catalog.o \
        src/ui.o src/reader.o src/util.o src/assets.o
 
 # The Pro version is built where its files are in the tree (../pro/psp_reader,
@@ -62,5 +62,5 @@ $(VERSION_MARK):
 
 .PHONY: dist
 dist: EBOOT.PBP
-	mkdir -p $(addprefix ../dist/PSPJournal/,books $(PRO_FOLDERS))
+	mkdir -p $(addprefix ../dist/PSPJournal/,books catalog $(PRO_FOLDERS))
 	cp EBOOT.PBP ../dist/PSPJournal/EBOOT.PBP
