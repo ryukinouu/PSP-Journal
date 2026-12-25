@@ -2,7 +2,7 @@ name: Pro release
 
 # Builds PSP-Journal's Pro version: the same jobs as ci.yml, with the files of pro/ built in
 # and their tests run with the others. A tag v2.1.0 publishes the programs as read-v2.1.0 in
-# the private ryukinouu/raven-suite-pro-releases, which Raven Suite installs from once Pro is on.
+# ryukinouu/raven-suite-pro-releases, which Raven Suite installs from once Pro is on.
 #
 # Only on a tag, or when started by hand (which builds, tests and signs without publishing).
 # Nothing here runs on a plain push.
