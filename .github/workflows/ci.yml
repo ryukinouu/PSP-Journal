@@ -20,6 +20,9 @@ jobs:
       new-release: ${{ steps.new-release.outputs.new }}
     steps:
       - uses: actions/checkout@v4
+      - name: The base version (pro/ is left out)
+        shell: bash
+        run: rm -rf pro
       # the version this build is published under (see the release job)
       - name: Version
         id: version
@@ -57,6 +60,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The base version (pro/ is left out)
+        shell: bash
+        run: rm -rf pro
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -170,6 +176,9 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      - name: The base version (pro/ is left out)
+        shell: bash
+        run: rm -rf pro
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -239,6 +248,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The base version (pro/ is left out)
+        shell: bash
+        run: rm -rf pro
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -314,6 +326,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: The base version (pro/ is left out)
+        shell: bash
+        run: rm -rf pro
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev
       # compiler diagnostics and failed checks become annotations on the run
       - run: echo "::add-matcher::.github/problem-matchers.json"
@@ -343,6 +358,9 @@ jobs:
     container: pspdev/pspdev:latest
     steps:
       - uses: actions/checkout@v4
+      - name: The base version (pro/ is left out)
+        shell: bash
+        run: rm -rf pro
       - run: echo "::add-matcher::.github/problem-matchers.json"
       - name: Build EBOOT.PBP
         shell: bash

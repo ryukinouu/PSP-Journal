@@ -1,0 +1,4 @@
+# Part of PSP-Journal Pro. Copyright (C) 2026 Mahir Hassan. Licensed under GPL-3.0-or-later (see LICENSE).
+#
+# What the Pro version needs beside requirements.txt.
+pillow>=10                # comics: every page scaled and cut for the PSP's screen

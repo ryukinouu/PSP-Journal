@@ -1,0 +1,4 @@
+# the Pro version of the reader, built and copied here for the packaged program
+/pspjournal_pro/reader/
+# build products of the reader
+/psp_reader/**/*.o

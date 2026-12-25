@@ -1,0 +1,19 @@
+{h1}{center}Paper Lanterns
+
+{center}by PSP-Journal sample
+
+{hr}
+
+{h3}Details
+
+{b}Read: {/b}Pages, from right to left
+
+{b}Chapters: {/b}2
+
+{b}Pages: {/b}9
+
+{hr}
+
+{h3}Summary
+
+A few drawn pages, used to demonstrate the reader.

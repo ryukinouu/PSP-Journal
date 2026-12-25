@@ -1,0 +1,457 @@
+name: Pro release
+
+# Builds PSP-Journal's Pro version: the same jobs as ci.yml, with the files of pro/ built in
+# and their tests run with the others. A tag v2.1.0 publishes the programs as read-v2.1.0 in
+# the private ryukinouu/raven-suite-pro-releases, which Raven Suite installs from once Pro is on.
+#
+# Only on a tag, or when started by hand (which builds, tests and signs without publishing).
+# Nothing here runs on a plain push.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  downloader:
+    name: Downloader (pytest)
+    if: github.repository == 'ryukinouu/PSP-Journal-Pro'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      # the version this build is published under: the one the tag has to name
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^__version__ = "\([0-9][0-9.]*\)"$/\1/p' pspjournal/__init__.py)
+          if [ -z "$version" ]; then
+            echo "::error::No line __version__ = X.Y.Z (in quotes) in pspjournal/__init__.py."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, and pspjournal/__init__.py says $VERSION."
+            exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt -r pro/requirements.txt
+      - run: python -m pytest tests pro/tests -q
+
+  downloader-exe:
+    name: Downloader (Windows executable)
+    needs: reader-psp
+    if: github.repository == 'ryukinouu/PSP-Journal-Pro'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSPJournal
+          path: pro/pspjournal_pro/reader
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt -r pro/requirements.txt
+      - name: Build PSP-Journal.exe
+        run: pyinstaller --noconfirm psp_journal.spec
+      # the packaged program has to convert a comic it draws itself and open
+      # its window (--self-test), convert a story and four books (an EPUB, a
+      # text file, a Kindle book, a Word document), make a catalog, refuse a
+      # comic without Raven Suite Pro, write to a memory stick (a folder
+      # here) unaided, and carry the reader app of its own version
+      - name: Try the packaged program
+        shell: bash
+        run: |
+          set -o pipefail
+          dist/PSP-Journal.exe --self-test 2>&1 | tee try.log
+          dist/PSP-Journal.exe --version 2>&1 | tee -a try.log
+          grep -q "^PSP-Journal [0-9.]* Pro" try.log
+          grep -q "a comic was converted" try.log
+          grep -q "the reader app that comes along is PSP-Journal" try.log
+          dist/PSP-Journal.exe tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
+          test -f converted/The_Lighthouse_Letters/ch01.txt
+          dist/PSP-Journal.exe tests/fixtures/book.epub tests/fixtures/book_cp1252.txt tests/fixtures/book.mobi tests/fixtures/book.docx -o converted 2>&1 | tee -a try.log
+          test -f converted/The_Long_Evening/ch03.txt
+          test -f converted/A_Winter_Abroad/ch02.txt
+          test -f converted/The_Short_Evening/ch02.txt
+          test -f converted/The_Evening_Draft/ch02.txt
+          # a page that lists works makes a catalog
+          dist/PSP-Journal.exe tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          test -f converted/catalog/Works_in_Lighthouses.txt
+          # manga and webtoons come with Raven Suite Pro: a comic has to be refused,
+          # with the message that says why, and nothing made
+          if dist/PSP-Journal.exe tests/fixtures/comic.cbz -o converted > pro.log 2>&1; then
+            cat pro.log >> try.log
+            echo "a comic was converted without Raven Suite Pro" >> try.log
+            exit 1
+          fi
+          cat pro.log >> try.log
+          grep -q "Raven Suite Pro" pro.log
+          test ! -e converted/comics
+          mkdir -p stick/PSP/GAME
+          dist/PSP-Journal.exe tests/fixtures/site_oneshot.html --send-to stick 2>&1 | tee -a try.log
+          test -f stick/PSP/GAME/PSPJournal/books/Tea_at_Four/ch01.txt
+      - name: Why the packaged program failed
+        if: failure()
+        shell: bash
+        run: |
+          test -f try.log && tail -n 9 try.log | sed 's/^/::error::/' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSP-Journal-windows
+          path: dist/PSP-Journal.exe
+
+  # Signs the tried program with Raven Suite's code signing certificate (Azure Artifact Signing),
+  # so Windows names its publisher: on a tag, which publishes it, and for a run started by
+  # hand on main. Only this job can sign: it runs in the "signing" environment, whose sign-in
+  # Azure accepts for main and v* tags of this repository only. The signed program replaces the
+  # unsigned one among the run's files, after it has been started once more.
+  sign:
+    name: Sign the Windows executable
+    needs: downloader-exe
+    if: github.repository == 'ryukinouu/PSP-Journal-Pro' && (github.ref_type == 'tag' || github.ref == 'refs/heads/main')
+    runs-on: windows-latest
+    environment: signing
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSP-Journal-windows
+          path: dist
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://eus.codesigning.azure.net/
+          signing-account-name: ravensuite
+          certificate-profile-name: ravensuite
+          files: ${{ github.workspace }}\dist\PSP-Journal.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: PSP-Journal
+          description-url: https://raven-suite.com/
+      # PyInstaller keeps the program's files at the end of the executable, where the signature
+      # goes too, so the signed program has to start once more.
+      - name: Check the signature
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature dist/PSP-Journal.exe
+          if ($sig.Status -ne 'Valid') { throw "PSP-Journal.exe is not signed: $($sig.StatusMessage)" }
+          "Signed by $($sig.SignerCertificate.Subject), timestamped by $($sig.TimeStamperCertificate.Subject)"
+      - name: Start the signed program
+        shell: bash
+        run: |
+          set -o pipefail
+          dist/PSP-Journal.exe --self-test 2>&1 | tee try.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSP-Journal-windows
+          overwrite: true
+          if-no-files-found: error
+          path: dist/PSP-Journal.exe
+
+  # Built on the oldest Ubuntu that GitHub offers: the program needs the C library of the
+  # system it was built on, or a newer one, so this is what lets it run on older systems too.
+  downloader-linux:
+    name: Downloader (Linux executable)
+    needs: reader-psp
+    if: github.repository == 'ryukinouu/PSP-Journal-Pro'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSPJournal
+          path: pro/pspjournal_pro/reader
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Tk for the window, and a display without a screen to open it on
+      - run: sudo apt-get update && sudo apt-get install -y libtcl8.6 libtk8.6 xvfb xauth
+      - run: pip install -r requirements-dev.txt -r pro/requirements.txt
+      - name: Build PSP-Journal-linux-x86_64
+        run: pyinstaller --noconfirm psp_journal.spec
+      # the same as for Windows; and on Linux, a memory stick may show its folders in lower
+      # case, and without a display the window must say why it cannot open, not fail
+      - name: Try the packaged program
+        shell: bash
+        run: |
+          exe=dist/PSP-Journal-linux-x86_64
+          xvfb-run -a "$exe" --self-test 2>&1 | tee try.log
+          "$exe" --version 2>&1 | tee -a try.log
+          grep -q "^PSP-Journal [0-9.]* Pro" try.log
+          grep -q "a comic was converted" try.log
+          grep -q "the reader app that comes along is PSP-Journal" try.log
+          "$exe" tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
+          test -f converted/The_Lighthouse_Letters/ch01.txt
+          "$exe" tests/fixtures/book.epub tests/fixtures/book_cp1252.txt tests/fixtures/book.mobi tests/fixtures/book.docx -o converted 2>&1 | tee -a try.log
+          test -f converted/The_Long_Evening/ch03.txt
+          test -f converted/A_Winter_Abroad/ch02.txt
+          test -f converted/The_Short_Evening/ch02.txt
+          test -f converted/The_Evening_Draft/ch02.txt
+          # a page that lists works makes a catalog
+          "$exe" tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          test -f converted/catalog/Works_in_Lighthouses.txt
+          # manga and webtoons come with Raven Suite Pro: a comic has to be refused,
+          # with the message that says why, and nothing made
+          if "$exe" tests/fixtures/comic.cbz -o converted > pro.log 2>&1; then
+            cat pro.log >> try.log
+            echo "a comic was converted without Raven Suite Pro" >> try.log
+            exit 1
+          fi
+          cat pro.log >> try.log
+          grep -q "Raven Suite Pro" pro.log
+          test ! -e converted/comics
+          mkdir -p stick/PSP/GAME lower/psp/game
+          "$exe" tests/fixtures/site_oneshot.html --send-to stick 2>&1 | tee -a try.log
+          test -f stick/PSP/GAME/PSPJournal/books/Tea_at_Four/ch01.txt
+          "$exe" tests/fixtures/site_oneshot.html --send-to lower 2>&1 | tee -a try.log
+          test -f lower/psp/game/PSPJournal/books/Tea_at_Four/ch01.txt
+          if env -u DISPLAY -u WAYLAND_DISPLAY "$exe" > nodisplay.log 2>&1; then
+            cat nodisplay.log >> try.log
+            echo "the window did not say that there is no display" >> try.log
+            exit 1
+          fi
+          cat nodisplay.log >> try.log
+          grep -q XWayland nodisplay.log
+          if grep -q Traceback nodisplay.log; then exit 1; fi
+      - name: Why the packaged program failed
+        if: failure()
+        shell: bash
+        run: |
+          test -f try.log && tail -n 9 try.log | sed 's/^/::error::/' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSP-Journal-linux
+          path: dist/PSP-Journal-linux-x86_64
+
+  # The macOS app.
+  downloader-macos:
+    name: Downloader (macOS app)
+    needs: reader-psp
+    if: github.repository == 'ryukinouu/PSP-Journal-Pro'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSPJournal
+          path: pro/pspjournal_pro/reader
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt -r pro/requirements.txt
+      - run: python -m pytest tests pro/tests -q
+      # One app for Apple silicon and Intel Macs (universal2) needs every compiled part in
+      # both forms: Python, Tk, and the libraries. charset-normalizer (for Requests) comes
+      # compiled for one processor and works as plain Python as well. If universal2 cannot be
+      # had, the app is for this runner's processor (Apple silicon), and the run says so.
+      - name: Build PSP-Journal.app
+        shell: bash
+        run: |
+          version=$(pip show charset-normalizer | sed -n 's/^Version: //p')
+          pip install --force-reinstall --no-deps --no-binary charset-normalizer "charset-normalizer==$version" \
+            || echo "::warning title=macOS app::charset-normalizer could not be had as plain Python."
+          if PSP_JOURNAL_ARCH=universal2 pyinstaller --noconfirm psp_journal.spec; then
+            arch=universal2
+          else
+            echo "::warning title=macOS app::No universal2 app could be built (see the log); building for $(uname -m) only."
+            pyinstaller --noconfirm psp_journal.spec
+            arch=$(uname -m)
+          fi
+          echo "$arch" > dist/macos-arch.txt
+          echo "::notice title=macOS app::PSP-Journal.app is for $arch ($(lipo -archs dist/PSP-Journal.app/Contents/MacOS/PSP-Journal))."
+      - name: Try the packaged program
+        shell: bash
+        run: |
+          app=dist/PSP-Journal.app/Contents/MacOS/PSP-Journal
+          "$app" --self-test 2>&1 | tee try.log
+          "$app" --version 2>&1 | tee -a try.log
+          grep -q "^PSP-Journal [0-9.]* Pro" try.log
+          grep -q "a comic was converted" try.log
+          grep -q "the reader app that comes along is PSP-Journal" try.log
+          "$app" tests/fixtures/download.html -o converted 2>&1 | tee -a try.log
+          test -f converted/The_Lighthouse_Letters/ch01.txt
+          "$app" tests/fixtures/book.epub tests/fixtures/book_cp1252.txt tests/fixtures/book.mobi tests/fixtures/book.docx -o converted 2>&1 | tee -a try.log
+          test -f converted/The_Long_Evening/ch03.txt
+          test -f converted/A_Winter_Abroad/ch02.txt
+          test -f converted/The_Short_Evening/ch02.txt
+          test -f converted/The_Evening_Draft/ch02.txt
+          # a page that lists works makes a catalog
+          "$app" tests/fixtures/listing_tag.html -o converted 2>&1 | tee -a try.log
+          test -f converted/catalog/Works_in_Lighthouses.txt
+          # manga and webtoons come with Raven Suite Pro: a comic has to be refused,
+          # with the message that says why, and nothing made
+          if "$app" tests/fixtures/comic.cbz -o converted > pro.log 2>&1; then
+            cat pro.log >> try.log
+            echo "a comic was converted without Raven Suite Pro" >> try.log
+            exit 1
+          fi
+          cat pro.log >> try.log
+          grep -q "Raven Suite Pro" pro.log
+          test ! -e converted/comics
+          mkdir -p stick/PSP/GAME
+          "$app" tests/fixtures/site_oneshot.html --send-to stick 2>&1 | tee -a try.log
+          test -f stick/PSP/GAME/PSPJournal/books/Tea_at_Four/ch01.txt
+      - name: Why the packaged program failed
+        if: failure()
+        shell: bash
+        run: |
+          test -f try.log && tail -n 9 try.log | sed 's/^/::error::/' || true
+      # ditto keeps what a zip made otherwise would lose: the bundle's links and signature
+      - name: Zip the app
+        run: |
+          cd dist
+          ditto -c -k --keepParent PSP-Journal.app PSP-Journal-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSP-Journal-macos
+          path: |
+            dist/PSP-Journal-macos.zip
+            dist/macos-arch.txt
+
+  reader-desktop:
+    name: Reader (unit tests + headless run)
+    if: github.repository == 'ryukinouu/PSP-Journal-Pro'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libjpeg-dev
+      # compiler diagnostics and failed checks become annotations on the run
+      - run: echo "::add-matcher::.github/problem-matchers.json"
+      - name: Layout engine unit tests
+        run: make -C psp_reader -f desktop.mk test
+      - name: Scripted run of the whole app (no window)
+        run: make -C psp_reader -f desktop.mk shots
+      # what was on screen at each screenshot, as a notice on the run summary
+      - name: Log of the scripted run
+        if: always()
+        run: |
+          for out in psp_reader/build/shots/shots psp_reader/build/shots_comics/shots; do
+            test -f "$out/log.txt" || continue
+            echo "::notice title=Scripted run::$(awk '{ gsub(/%/, "%25"); printf "%s%%0A", $0 }' "$out/log.txt" "$out/states.txt")"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            psp_reader/build/shots/shots/
+            psp_reader/build/shots_comics/shots/
+
+  reader-psp:
+    name: Reader (PSP EBOOT)
+    if: github.repository == 'ryukinouu/PSP-Journal-Pro'
+    runs-on: ubuntu-latest
+    container: pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "::add-matcher::.github/problem-matchers.json"
+      - name: Build EBOOT.PBP
+        shell: bash
+        run: |
+          set -o pipefail
+          make -k -C psp_reader dist 2>&1 | tee build.log
+      # The downloader reads "PSP-Journal X.Y.Z Pro" in a PSP's reader to tell whether it is
+      # older than its own version, or not the Pro version (and so has to be replaced): the
+      # build has to say it.
+      - name: The reader names its version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^__version__ = "\([0-9][0-9.]*\)"$/\1/p' pspjournal/__init__.py)
+          if ! grep -aq "PSP-Journal $version Pro" dist/PSPJournal/EBOOT.PBP; then
+            echo "::error::dist/PSPJournal/EBOOT.PBP does not name itself PSP-Journal $version Pro."
+            exit 1
+          fi
+      - name: First errors of a failed build
+        if: failure()
+        shell: bash
+        run: |
+          grep -m 9 -E "error|undefined reference|multiple definition|cannot find|No rule|No such file|not found" build.log \
+            | sed 's/^/::error::/' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSPJournal
+          path: dist/PSPJournal/EBOOT.PBP
+
+  # A tag v2.1.0 publishes the Pro version as read-v2.1.0 in the private
+  # ryukinouu/raven-suite-pro-releases, with the files named as the ones of the other version.
+  #
+  # Needs the secret RELEASES_TOKEN: a fine-grained token with Contents: read and
+  # write on ryukinouu/raven-suite-pro-releases only.
+  release:
+    name: Publish
+    needs: [downloader, sign, downloader-linux, downloader-macos, reader-desktop, reader-psp]
+    if: github.repository == 'ryukinouu/PSP-Journal-Pro' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: release-notes
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSPJournal
+          path: PSPJournal
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSP-Journal-windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSP-Journal-linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: PSP-Journal-macos
+      - name: Package the Memory Stick folder
+        run: |
+          mkdir -p PSPJournal/books PSPJournal/comics PSPJournal/catalog
+          zip -r PSPJournal.zip PSPJournal
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_REPO: ryukinouu/raven-suite-pro-releases
+          VERSION: ${{ needs.downloader.outputs.version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The RELEASES_TOKEN secret is not set, so this release cannot be published to $GH_REPO."
+            exit 1
+          fi
+          if [ -f "release-notes/v$VERSION.md" ]; then
+            cp "release-notes/v$VERSION.md" notes.md
+          else
+            echo "PSP-Journal $VERSION" > notes.md
+          fi
+          files="PSP-Journal.exe PSP-Journal-linux-x86_64 PSP-Journal-macos.zip PSPJournal.zip PSPJournal/EBOOT.PBP"
+          {
+            echo
+            echo '## SHA-256'
+            echo
+            echo '```'
+            # shellcheck disable=SC2086
+            sha256sum $files
+            echo '```'
+          } >> notes.md
+          tag="read-v$VERSION"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            gh release upload "$tag" $files --clobber
+          else
+            # shellcheck disable=SC2086
+            gh release create "$tag" $files --title "PSP-Journal $VERSION" --notes-file notes.md
+          fi

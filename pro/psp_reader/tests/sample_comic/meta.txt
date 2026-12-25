@@ -1,0 +1,14 @@
+format: 2
+kind: comic
+title: Paper Lanterns
+author: PSP-Journal sample
+reading: rtl
+pages: 9
+chapters: 2
+source: folder
+downloaded: 2026-12-15
+summary: A few drawn pages, used to demonstrate the reader.
+
+[chapters]
+c001.pjc	6	The Lantern
+c002.pjc	3	The River

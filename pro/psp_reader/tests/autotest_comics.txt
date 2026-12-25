@@ -1,0 +1,217 @@
+# Scripted tour of the comic view (see autotest.txt for how a script is
+# written).  `make -f desktop.mk shots` runs it, after the tour of the stories,
+# against tests/sample_webtoon (one strip, read downwards) and
+# tests/sample_comic (pages, read from right to left), with the sample story
+# beside them on the shelf.
+#
+# The record of a comic ends with "shades L R": how bright the picture is a
+# quarter of the way in from the left and from the right edge of the screen,
+# from 0 (black) to 7 (white).  Every page of the samples has a shade of its
+# own (tools/make_sample_comics.py), so this says which page is where.
+#
+# In vertical reading the PSP is held sideways, its left end down, and the
+# screenshots show the picture as the screen has it: turned a quarter.  Held
+# so, the left of the screen is its foot, Left is the arrow that points down
+# and L the lower shoulder button; the two shades are of the lower and the
+# upper half of what is seen.
+
+wait 20
+shot c01_library
+
+# a webtoon: its chapter list and its "About" page
+tap cross
+wait 20
+shot c02_webtoon_chapters
+tap down
+tap cross
+wait 30
+shot c03_about
+tap circle
+wait 10
+
+# vertical reading.  The line that says where you are goes after a moment.
+# The chapter is opened as in somebody's hands (`live`): frames wait for the
+# screen, and its pictures are read and decoded a little each frame
+tap up
+live
+tap cross
+wait 10
+live off
+shot c04_webtoon
+wait 170
+shot c05_picture_alone
+# a short way down, a screenful down, a short way back up
+tap left
+wait 30
+shot c06_a_short_way
+tap l
+wait 30
+shot c07_next_screen
+tap right
+wait 30
+shot c08_back_up
+
+# a strip has no pages to lay side by side: Square goes on to full width,
+# the PSP held as usual, at the same place
+tap square
+wait 10
+shot c09_full_width
+wait 170
+live
+hold down 40
+wait 30
+live off
+shot c10_scrolled
+tap r
+wait 30
+shot c11_next_screen
+# ... and round to vertical reading again
+tap square
+wait 10
+shot c12_vertical_again
+wait 170
+
+# to the end: L held down stops there, a press says there is no more
+hold l 200
+wait 30
+shot c13_end_of_strip
+tap l
+wait 10
+shot c14_no_more
+wait 120
+tap start
+wait 10
+shot c15_saved
+wait 170
+tap circle
+wait 20
+shot c16_webtoon_bookmark
+tap circle
+wait 20
+
+# pages.  In vertical reading a page is about as long as the screen: each
+# press of L shows the next one from its top, R the one before
+tap down
+tap cross
+wait 20
+shot c17_comic_chapters
+tap cross
+wait 10
+shot c18_page_one
+tap l
+wait 30
+shot c19_page_two
+tap l
+wait 30
+shot c20_page_three
+tap r
+wait 30
+shot c21_page_two_again
+# held so, Down points right: the next chapter, if it is pressed again
+tap down
+wait 10
+shot c22_next_chapter_prompt
+wait 120
+
+# side by side, the same place: pages 2 and 3, the first one on the right
+tap square
+wait 10
+shot c23_side_by_side
+wait 170
+
+# on: the leaf turns over (the two pages that were one picture come next)
+tap r
+wait 10
+shot c24_turning
+wait 30
+shot c25_two_facing_pages
+# in a book read from right to left, right goes back and left goes on
+tap right
+wait 40
+shot c26_back
+# a page alone has its side of the fold: the cover lies where the front of
+# the closed book is (the left, in a book read from right to left), and the
+# leaf that is turned from there opens the book
+tap right
+wait 40
+shot c26a_cover
+tap left
+wait 10
+shot c26b_opening
+wait 30
+# ... and the last page lies on the other side, with nothing beside it
+tap left
+wait 40
+tap left
+wait 40
+shot c27_last_page
+
+# on from the last page: the first press asks, the second goes
+tap left
+wait 10
+shot c28_next_chapter_prompt
+tap left
+wait 20
+shot c29_chapter_two
+# a button held down leafs through at once
+hold r 30
+wait 10
+shot c30_leafed_through
+wait 170
+
+# full width: the page as wide as the screen, from its top
+tap square
+wait 10
+shot c31_full_width
+wait 170
+tap down
+wait 30
+shot c32_a_short_way
+
+# the options panel has the choice too: on from full width is vertical reading
+tap select
+wait 10
+shot c33_options
+tap up
+tap right
+wait 10
+shot c34_options_vertical
+tap right
+wait 10
+shot c35_options_side_by_side
+tap left
+tap select
+wait 10
+shot c36_vertical_again
+wait 170
+
+# as in somebody's hands again: down to the end of the chapter and back up
+# to its beginning
+live
+hold left 75
+wait 30
+hold right 75
+wait 30
+live off
+wait 10
+shot c36a_after_moving
+
+# back out: the bookmark shows in both lists
+tap circle
+wait 20
+shot c37_chapters_with_bookmark
+tap circle
+wait 20
+shot c38_library_with_progress
+
+# START asks before it removes a comic; then it is gone, and only it
+tap up
+tap start
+wait 10
+shot c39_remove_comic
+tap cross
+wait 20
+shot c40_comic_removed
+wait 110
+shot c41_library_after
+quit

@@ -1,0 +1,44 @@
+c01_library: library, row 1 of 3, dark
+c02_webtoon_chapters: chapter list, row 1 of 3, no bookmark, dark
+c03_about: about page, start, 16 px, serif, dark
+c04_webtoon: chapter 1, vertical reading, page 1 of 3, start, dark, shades 3 3
+c05_picture_alone: chapter 1, vertical reading, page 1 of 3, start, dark, shades 3 3
+c06_a_short_way: chapter 1, vertical reading, page 1 of 3, middle, dark, shades 3 3
+c07_next_screen: chapter 1, vertical reading, page 1 of 3, middle, dark, shades 5 3
+c08_back_up: chapter 1, vertical reading, page 1 of 3, middle, dark, shades 3 3
+c09_full_width: chapter 1, full width, page 1 of 3, middle, dark, toast "Full width", shades 3 3
+c10_scrolled: chapter 1, full width, page 1 of 3, middle, dark, shades 3 3
+c11_next_screen: chapter 1, full width, page 2 of 3, middle, dark, shades 6 6
+c12_vertical_again: chapter 1, vertical reading, page 2 of 3, middle, dark, toast "Vertical reading", shades 5 5
+c13_end_of_strip: chapter 1, vertical reading, page 3 of 3, end, dark, shades 1 1
+c14_no_more: chapter 1, vertical reading, page 3 of 3, end, dark, toast "You have reached the end of the comic", shades 1 1
+c15_saved: chapter 1, vertical reading, page 3 of 3, end, dark, toast "Progress saved", shades 1 1
+c16_webtoon_bookmark: chapter list, row 3 of 3, bookmark in chapter 1, dark
+c17_comic_chapters: chapter list, row 1 of 4, no bookmark, dark
+c18_page_one: chapter 1, vertical reading, page 1 of 6, start, dark, shades 7 7
+c19_page_two: chapter 1, vertical reading, page 2 of 6, middle, dark, shades 6 6
+c20_page_three: chapter 1, vertical reading, page 3 of 6, middle, dark, shades 5 5
+c21_page_two_again: chapter 1, vertical reading, page 2 of 6, middle, dark, shades 6 6
+c22_next_chapter_prompt: chapter 1, vertical reading, page 2 of 6, middle, dark, toast "Press again for the next chapter", shades 6 6
+c23_side_by_side: chapter 1, side-by-side, pages 2-3 of 6, middle, dark, toast "Side-by-side", shades 5 6
+c24_turning: chapter 1, side-by-side, pages 4-5 of 6, middle, turning the page, dark, shades 4 6
+c25_two_facing_pages: chapter 1, side-by-side, pages 4-5 of 6, middle, dark, shades 4 3
+c26_back: chapter 1, side-by-side, pages 2-3 of 6, middle, dark, shades 5 6
+c26a_cover: chapter 1, side-by-side, page 1 of 6, start, dark, shades 7 0
+c26b_opening: chapter 1, side-by-side, pages 2-3 of 6, middle, turning the page, dark, shades 5 0
+c27_last_page: chapter 1, side-by-side, page 6 of 6, end, dark, shades 0 2
+c28_next_chapter_prompt: chapter 1, side-by-side, page 6 of 6, end, dark, toast "Press again for the next chapter", shades 0 2
+c29_chapter_two: chapter 2, side-by-side, page 1 of 3, start, dark, shades 1 0
+c30_leafed_through: chapter 2, side-by-side, pages 2-3 of 3, end, dark, shades 6 3
+c31_full_width: chapter 2, full width, page 2 of 3, middle, dark, toast "Full width", shades 3 3
+c32_a_short_way: chapter 2, full width, page 2 of 3, middle, dark, shades 3 3
+c33_options: chapter 2, full width, page 2 of 3, middle, dark, options open
+c34_options_vertical: chapter 2, vertical reading, page 2 of 3, middle, dark, options open
+c35_options_side_by_side: chapter 2, side-by-side, pages 2-3 of 3, end, dark, options open
+c36_vertical_again: chapter 2, vertical reading, page 2 of 3, middle, dark, shades 3 3
+c36a_after_moving: chapter 2, vertical reading, page 1 of 3, start, dark, shades 1 1
+c37_chapters_with_bookmark: chapter list, row 4 of 4, bookmark in chapter 2, dark
+c38_library_with_progress: library, row 2 of 3, dark
+c39_remove_comic: library, row 1 of 3, dark, asking to remove the comic
+c40_comic_removed: library, row 1 of 2, dark, toast "Comic removed"
+c41_library_after: library, row 1 of 2, dark

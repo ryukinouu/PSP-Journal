@@ -1,0 +1,13 @@
+format: 2
+kind: comic
+title: Night Tide
+author: PSP-Journal sample
+reading: down
+pages: 3
+chapters: 1
+source: cbz
+downloaded: 2026-12-15
+summary: Three tall pictures that join into one strip, used to demonstrate the reader.
+
+[chapters]
+c001.pjc	3	

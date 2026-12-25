@@ -29,8 +29,9 @@ The project has two halves that meet at a small, documented file format:
 | **Reader** | C, SDL2, PSP homebrew | A 480×272 e-reader: library, chapter list, smooth scrolling, nine themes and six reading fonts, bookmarks, removing what you have finished, vertical reading of everything (the PSP held sideways, like a book), comics side-by-side or at full width as well, and a Browse screen for picking what to download next. Developed for the PSP-3000, and frugal enough for every other model. |
 
 Comics come with **[Raven Suite Pro](https://raven-suite.com/)**: Raven Suite
-installs the Pro version of PSP-Journal once Pro is on. This repository is
-PSP-Journal without them: books, AO3 stories and catalogs, and a reader that
+installs the Pro version of PSP-Journal once Pro is on. Their source is in
+[`pro/`](pro/README.md), under the same licence as the rest of this
+repository. The base version (`RAVEN_BASE=1`) is PSP-Journal without them: books, AO3 stories and catalogs, and a reader that
 lists a comic it finds on the Memory Stick and says what it comes with. The
 sections below about comics describe the Pro version.
 

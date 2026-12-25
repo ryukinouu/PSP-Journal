@@ -1,0 +1,19 @@
+{h1}{center}Night Tide
+
+{center}by PSP-Journal sample
+
+{hr}
+
+{h3}Details
+
+{b}Read: {/b}Downwards, as one strip
+
+{b}Chapters: {/b}1
+
+{b}Pages: {/b}3
+
+{hr}
+
+{h3}Summary
+
+Three tall pictures that join into one strip, used to demonstrate the reader.
