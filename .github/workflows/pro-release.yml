@@ -391,7 +391,7 @@ jobs:
           name: PSPJournal
           path: dist/PSPJournal/EBOOT.PBP
 
-  # A tag v2.1.0 publishes the Pro version as read-v2.1.0 in the private
+  # A tag v2.1.0 publishes the Pro version as read-v2.1.0 in
   # ryukinouu/raven-suite-pro-releases, with the files named as the ones of the other version.
   #
   # Needs the secret RELEASES_TOKEN: a fine-grained token with Contents: read and
